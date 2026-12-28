@@ -1,7 +1,7 @@
 // =========================================================
 // 應用程式狀態、本機快取、篩選引擎與畫面渲染模組 (js/ui.js)
 // =========================================================
-import { DEFAULT_BOOK_NAME, PAGE_SIZE, STORAGE_KEY_PREFIX } from "./config.js";
+import { CATEGORIES, DEFAULT_BOOK_NAME, PAGE_SIZE, STORAGE_KEY_PREFIX } from "./config.js";
 
 // 全域共享狀態
 export const state = {
@@ -17,7 +17,7 @@ export const state = {
   currentPeriod: "all",     // "all" | "today" | "week" | "month"
   dateFrom: "",             // 例如 "2026-12-01"
   dateTo: "",               // 例如 "2026-12-31"
-  currentCategory: "all",
+  selectedCategories: [],   // 多選類別陣列（空陣列或全選 9 項代表不限類別）
   currentSearch: "",
   minAmount: "",            // 最低金額字串 ("" 代表不限)
   maxAmount: "",            // 最高金額字串 ("" 代表不限)
@@ -196,7 +196,7 @@ export function loadLocal(uid = state.currentUser?.uid) {
 }
 
 // =========================================================
-// 前端篩選、排序與統計引擎（支援類別、內容、時間區間、價格區間）
+// 前端篩選、排序與統計引擎（支援多選類別、內容、時間區間、價格區間）
 // =========================================================
 function isToday(d, now) {
   return d.getFullYear() === now.getFullYear() &&
@@ -231,6 +231,10 @@ function parseLocalDayEnd(ymd) {
   const [y, m, d] = ymd.split("-").map(Number);
   if (!y || !m || !d) return null;
   return new Date(y, m - 1, d, 23, 59, 59, 999);
+}
+
+export function isCategoryFilterActive() {
+  return state.selectedCategories.length > 0 && state.selectedCategories.length < CATEGORIES.length;
 }
 
 /**
@@ -269,7 +273,7 @@ export function hasAnyActiveFilter() {
   return Boolean(
     state.currentView !== "all" ||
     state.currentPeriod !== "all" ||
-    state.currentCategory !== "all" ||
+    isCategoryFilterActive() ||
     state.currentSearch.trim() !== "" ||
     state.minAmount !== "" ||
     state.maxAmount !== ""
@@ -282,7 +286,7 @@ export function resetAllFiltersState() {
   state.currentPeriod = "all";
   state.dateFrom = "";
   state.dateTo = "";
-  state.currentCategory = "all";
+  state.selectedCategories = [];
   state.currentSearch = "";
   state.minAmount = "";
   state.maxAmount = "";
@@ -311,6 +315,8 @@ export function getFilteredRecords() {
   const minVal = hasMin ? Number(state.minAmount) : null;
   const maxVal = hasMax ? Number(state.maxAmount) : null;
 
+  const catActive = isCategoryFilterActive();
+  const catSet = catActive ? new Set(state.selectedCategories) : null;
   const kw = state.currentSearch.trim().toLowerCase();
 
   const filtered = rawList.filter(r => {
@@ -331,8 +337,8 @@ export function getFilteredRecords() {
       if (state.currentPeriod === "month" && !isThisMonth(d, now)) return false;
     }
 
-    // 2. 類別篩選
-    if (state.currentCategory !== "all" && (r.category || "其他") !== state.currentCategory) {
+    // 2. 多選類別篩選
+    if (catSet && !catSet.has(r.category || "其他")) {
       return false;
     }
 
@@ -390,28 +396,17 @@ export function computeStats(filteredRecords) {
 }
 
 // =========================================================
-// 同步欄位標題與頂部篩選視覺狀態
+// 同步表格標題篩選圖示與已啟用標籤視覺狀態
 // =========================================================
 export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
-  // 1. 頂部檢視按鈕與類別標籤
   const isMonthActive = state.currentView === "month" && Boolean(state.selectedMonth);
   const isAllTime = state.currentView === "all" && state.currentPeriod === "all";
+  const catFiltered = isCategoryFilterActive();
 
-  $("#viewAllBtn")?.classList.toggle("active", isAllTime);
-  $("#viewMonthBtn")?.classList.toggle("active", isMonthActive);
-  const monthLabel = $("#viewMonthLabel");
-  if (monthLabel) {
-    monthLabel.textContent = isMonthActive ? state.selectedMonth : "選擇月份";
-  }
-
-  const catLabel = $("#selectedCategoryLabel");
-  if (catLabel) {
-    catLabel.textContent = state.currentCategory === "all" ? "全部" : state.currentCategory;
-  }
-  $("#categoryFilterBtn")?.classList.toggle("active", state.currentCategory !== "all");
-
-  $$(".category-option").forEach(opt => {
-    opt.classList.toggle("active", opt.dataset.category === state.currentCategory);
+  // 1. 多選類別核取方塊狀態同步
+  $$(".category-check-option").forEach(opt => {
+    const checked = state.selectedCategories.includes(opt.dataset.category);
+    opt.classList.toggle("checked", checked);
   });
 
   // 2. 搜尋輸入框雙向同步
@@ -449,13 +444,16 @@ export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
     btn.classList.toggle("active", btn.dataset.pricePreset === currentPriceKey);
   });
 
-  // 5. 表格標題列四個篩選圖示高亮狀態
+  // 5. 表格標題列四個篩選圖示高亮與計數
   const timeFiltered = !isAllTime;
   const priceFiltered = state.minAmount !== "" || state.maxAmount !== "";
   const contentFiltered = state.currentSearch.trim() !== "";
-  const catFiltered = state.currentCategory !== "all";
 
-  $("#thCategoryBtn")?.classList.toggle("has-filter", catFiltered);
+  const thCatBtn = $("#thCategoryBtn");
+  if (thCatBtn) {
+    thCatBtn.classList.toggle("has-filter", catFiltered);
+    thCatBtn.textContent = catFiltered ? `${state.selectedCategories.length} ▾` : "▾";
+  }
   $("#thContentBtn")?.classList.toggle("has-filter", contentFiltered);
   $("#thTimeBtn")?.classList.toggle("has-filter", timeFiltered);
   $("#thAmountBtn")?.classList.toggle("has-filter", priceFiltered);
@@ -484,7 +482,8 @@ export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
 
   const tags = [];
   if (catFiltered) {
-    tags.push({ key: "category", label: `📂 類別：${state.currentCategory}` });
+    const catNames = state.selectedCategories.join("、");
+    tags.push({ key: "category", label: `📂 類別：${catNames}` });
   }
   if (contentFiltered) {
     tags.push({ key: "content", label: `🔍 內容：${state.currentSearch.trim()}` });
@@ -613,7 +612,7 @@ function renderRecordsList(pageData, { onOpenDetail, onOpenEdit, onDeleteRecord 
 
   if (!pageData.length) {
     const hint = hasAnyActiveFilter()
-      ? "可點擊上方「↺ 清除全部篩選」或調整欄位篩選條件"
+      ? "可點擊右上方「↺ 清除全部篩選」或調整欄位標題旁的篩選條件"
       : (!state.currentUser ? "（若您先前已將帳目存在雲端，請點擊右上角「🔑 登入」同步資料）" : "");
     list.innerHTML = `
       <div class="empty">

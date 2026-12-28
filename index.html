@@ -87,35 +87,6 @@
     </article>
   </section>
 
-  <!-- 快速檢視工具欄 -->
-  <div class="filter-toolbar">
-    <div class="filter-row">
-      <button id="viewAllBtn" class="tool-btn active" type="button">📋 所有記錄</button>
-      <button id="viewMonthBtn" class="tool-btn" type="button">📅 <span id="viewMonthLabel">選擇月份</span></button>
-      <button id="categoryFilterBtn" class="tool-btn" type="button">
-        📂 類別：<span id="selectedCategoryLabel">全部</span> ▾
-      </button>
-      <button id="resetAllFiltersBtn" class="tool-btn reset-filters-btn hidden" type="button">↺ 清除全部篩選</button>
-    </div>
-
-    <!-- 已啟用的篩選條件標籤列 -->
-    <div id="activeFiltersBar" class="active-filters-bar hidden"></div>
-
-    <!-- 頂部類別選單 -->
-    <div id="categoryMenu" class="category-menu">
-      <button class="category-option active" type="button" data-category="all">◉ 全部類別</button>
-      <button class="category-option" type="button" data-category="餐飲"><span class="category-badge cat-餐飲">餐飲</span></button>
-      <button class="category-option" type="button" data-category="交通"><span class="category-badge cat-交通">交通</span></button>
-      <button class="category-option" type="button" data-category="購物"><span class="category-badge cat-購物">購物</span></button>
-      <button class="category-option" type="button" data-category="娛樂"><span class="category-badge cat-娛樂">娛樂</span></button>
-      <button class="category-option" type="button" data-category="房租"><span class="category-badge cat-房租">房租</span></button>
-      <button class="category-option" type="button" data-category="醫療"><span class="category-badge cat-醫療">醫療</span></button>
-      <button class="category-option" type="button" data-category="生活費"><span class="category-badge cat-生活費">生活費</span></button>
-      <button class="category-option" type="button" data-category="學費"><span class="category-badge cat-學費">學費</span></button>
-      <button class="category-option" type="button" data-category="其他"><span class="category-badge cat-其他">其他</span></button>
-    </div>
-  </div>
-
   <!-- 圓餅圖分析 -->
   <section class="chart-section">
     <div class="section-title">📊 消費類別分析</div>
@@ -135,16 +106,22 @@
         📋 歷史消費記錄
         <span id="pageAmount" style="font-size:0.85rem; font-weight:400; margin-left:12px; color:var(--accent-dark);">本頁金額：NT$ 0</span>
       </div>
-      <span id="recordCount" class="record-count"></span>
+      <div class="records-top-right">
+        <button id="resetAllFiltersBtn" class="tool-btn reset-filters-btn hidden" type="button">↺ 清除全部篩選</button>
+        <span id="recordCount" class="record-count"></span>
+      </div>
     </div>
 
-    <!-- 欄位標題列（整合類別、內容、時間、價格的直覺排序與篩選） -->
+    <!-- 已啟用的篩選條件標籤列（無篩選時自動隱藏） -->
+    <div id="activeFiltersBar" class="active-filters-bar hidden"></div>
+
+    <!-- 欄位標題列（整合類別複選、內容、時間、價格的直覺排序與篩選） -->
     <div class="table-header-wrap" id="tableHeaderWrap">
       <div class="table-header" id="tableHeader">
-        <!-- 1. 類別 -->
+        <!-- 1. 類別 (可複選) -->
         <div class="th-cell">
           <span class="th-label">類別</span>
-          <button id="thCategoryBtn" class="th-icon-btn" type="button" data-popover="colCategoryPopover" title="篩選類別">▾</button>
+          <button id="thCategoryBtn" class="th-icon-btn" type="button" data-popover="colCategoryPopover" title="篩選消費類別（可複選）">▾</button>
         </div>
 
         <!-- 2. 消費內容 -->
@@ -171,20 +148,28 @@
         </div>
       </div>
 
-      <!-- 欄位下拉篩選面板 1：類別 -->
+      <!-- 欄位下拉篩選面板 1：類別（支援多類別複選） -->
       <div id="colCategoryPopover" class="col-popover">
-        <div class="popover-title">📂 篩選消費類別</div>
+        <div class="popover-header-row">
+          <span class="popover-title" style="margin-bottom:0;">📂 選擇類別（可複選）</span>
+          <div class="popover-mini-links">
+            <button id="selectAllCategoriesBtn" class="mini-link-btn" type="button">全選</button>
+            <button id="clearCategoriesBtn" class="mini-link-btn" type="button">重設</button>
+          </div>
+        </div>
         <div class="col-cat-grid">
-          <button class="category-option active" type="button" data-category="all">◉ 全部類別</button>
-          <button class="category-option" type="button" data-category="餐飲"><span class="category-badge cat-餐飲">餐飲</span></button>
-          <button class="category-option" type="button" data-category="交通"><span class="category-badge cat-交通">交通</span></button>
-          <button class="category-option" type="button" data-category="購物"><span class="category-badge cat-購物">購物</span></button>
-          <button class="category-option" type="button" data-category="娛樂"><span class="category-badge cat-娛樂">娛樂</span></button>
-          <button class="category-option" type="button" data-category="房租"><span class="category-badge cat-房租">房租</span></button>
-          <button class="category-option" type="button" data-category="醫療"><span class="category-badge cat-醫療">醫療</span></button>
-          <button class="category-option" type="button" data-category="生活費"><span class="category-badge cat-生活費">生活費</span></button>
-          <button class="category-option" type="button" data-category="學費"><span class="category-badge cat-學費">學費</span></button>
-          <button class="category-option" type="button" data-category="其他"><span class="category-badge cat-其他">其他</span></button>
+          <button class="category-check-option" type="button" data-category="餐飲"><span class="check-indicator"></span><span class="category-badge cat-餐飲">餐飲</span></button>
+          <button class="category-check-option" type="button" data-category="交通"><span class="check-indicator"></span><span class="category-badge cat-交通">交通</span></button>
+          <button class="category-check-option" type="button" data-category="購物"><span class="check-indicator"></span><span class="category-badge cat-購物">購物</span></button>
+          <button class="category-check-option" type="button" data-category="娛樂"><span class="check-indicator"></span><span class="category-badge cat-娛樂">娛樂</span></button>
+          <button class="category-check-option" type="button" data-category="房租"><span class="check-indicator"></span><span class="category-badge cat-房租">房租</span></button>
+          <button class="category-check-option" type="button" data-category="醫療"><span class="check-indicator"></span><span class="category-badge cat-醫療">醫療</span></button>
+          <button class="category-check-option" type="button" data-category="生活費"><span class="check-indicator"></span><span class="category-badge cat-生活費">生活費</span></button>
+          <button class="category-check-option" type="button" data-category="學費"><span class="check-indicator"></span><span class="category-badge cat-學費">學費</span></button>
+          <button class="category-check-option" type="button" data-category="其他"><span class="check-indicator"></span><span class="category-badge cat-其他">其他</span></button>
+        </div>
+        <div class="popover-actions">
+          <button class="tool-btn primary-btn popover-btn" type="button" data-close-popover style="width:100%;">完成</button>
         </div>
       </div>
 

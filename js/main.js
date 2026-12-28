@@ -1,7 +1,7 @@
 // =========================================================
 // 主程式入口與互動事件控制器 (js/main.js)
 // =========================================================
-import { DEFAULT_BOOK_NAME, THEME_STORAGE_KEY, FONT_STORAGE_KEY } from "./config.js";
+import { CATEGORIES, DEFAULT_BOOK_NAME, THEME_STORAGE_KEY, FONT_STORAGE_KEY } from "./config.js";
 import {
   onAuthChange,
   loginWithGoogle,
@@ -30,6 +30,7 @@ import {
   loadLocal,
   getFilteredRecords,
   filterRecordsByPeriodOrRange,
+  isCategoryFilterActive,
   resetAllFiltersState,
   setLoadingUI,
   updateAuthUI,
@@ -70,7 +71,7 @@ function refreshBookBar() {
 
 function handleRemoveSingleFilter(filterKey) {
   if (filterKey === "category") {
-    state.currentCategory = "all";
+    state.selectedCategories = [];
   } else if (filterKey === "content") {
     state.currentSearch = "";
   } else if (filterKey === "time") {
@@ -505,14 +506,12 @@ function toggleColumnPopover(triggerBtn) {
 
   const wasOpen = popover.classList.contains("show");
   closeAllColumnPopovers();
-  $("#categoryMenu")?.classList.remove("show");
 
   if (wasOpen) return;
 
   popover.classList.add("show");
   triggerBtn.classList.add("open");
 
-  // 桌面版將彈窗精準對齊在點擊的欄位按鈕下方且不超出容器右界
   if (window.innerWidth > 700) {
     const wrap = $("#tableHeaderWrap");
     if (wrap) {
@@ -544,7 +543,6 @@ async function collectBaseRecordsForExport(scope) {
     }));
   }
 
-  // 若選擇「全部帳本合併」且已登入，確保尚未點開的帳本也從雲端拉取下來
   if (state.currentUser) {
     const missingBooks = Object.keys(state.books).filter(b => !state.loadedCloudBooks.has(b));
     for (const bName of missingBooks) {
@@ -600,9 +598,10 @@ async function computeExportCandidate() {
     matched = filterRecordsByPeriodOrRange(baseRecords, { mode: "range", dateFrom: from, dateTo: to });
     periodLabel = `${from || "起點"}_至_${to || "終點"}`;
   } else if (exportRangeMode === "filtered" && includeBookColumn) {
-    // 全部帳本套用目前畫面的時段／類別／價格／關鍵字
+    const catActive = isCategoryFilterActive();
+    const catSet = catActive ? new Set(state.selectedCategories) : null;
     matched = baseRecords.filter(r => {
-      if (state.currentCategory !== "all" && (r.category || "其他") !== state.currentCategory) return false;
+      if (catSet && !catSet.has(r.category || "其他")) return false;
       if (state.minAmount !== "" && Number(r.amount) < Number(state.minAmount)) return false;
       if (state.maxAmount !== "" && Number(r.amount) > Number(state.maxAmount)) return false;
       if (state.currentSearch.trim()) {
@@ -660,7 +659,6 @@ function openExportModal() {
     scopeSelect.value = "current";
   }
 
-  // 預設帶入當前檢視月份或當月，直接按確認匯出就能匯出！
   const defaultYm = (state.currentView === "month" && state.selectedMonth)
     ? state.selectedMonth
     : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -676,7 +674,6 @@ function openExportModal() {
     $("#exportDateTo").value = toDateInputValue(now);
   }
 
-  // 若畫面目前已有套用篩選，預設自動切到對應時段模式，更貼近直覺
   if (state.currentView === "month" && state.selectedMonth) {
     exportRangeMode = "month";
   } else if (state.currentView === "range") {
@@ -692,11 +689,9 @@ function openExportModal() {
 function applyExportDatePreset(preset) {
   const now = new Date();
   let start = new Date(now);
-  let end = new Date(now);
+  const end = new Date(now);
 
-  if (preset === "today") {
-    // start & end 皆為今天
-  } else if (preset === "week") {
+  if (preset === "week") {
     const day = start.getDay();
     const diff = day === 0 ? 6 : day - 1;
     start.setDate(start.getDate() - diff);
@@ -845,21 +840,7 @@ function bindEvents() {
     }
   });
 
-  // -------------------------------------------------------
-  // 頂部快速檢視與一鍵重設篩選
-  // -------------------------------------------------------
-  $("#viewAllBtn")?.addEventListener("click", () => {
-    state.currentView = "all";
-    state.selectedMonth = "";
-    state.currentPeriod = "all";
-    state.dateFrom = "";
-    state.dateTo = "";
-    state.currentPageIndex = 0;
-    refreshUI();
-  });
-
-  $("#viewMonthBtn")?.addEventListener("click", openMonthPickerModal);
-
+  // 一鍵重設所有篩選
   $("#resetAllFiltersBtn")?.addEventListener("click", () => {
     resetAllFiltersState();
     closeAllColumnPopovers();
@@ -883,27 +864,6 @@ function bindEvents() {
     renderMonthPickerGrid();
   });
   $("#confirmMonthPickerBtn")?.addEventListener("click", applySelectedMonthFromPicker);
-
-  // 頂部類別下拉選單
-  const categoryFilterBtn = $("#categoryFilterBtn");
-  const categoryMenu = $("#categoryMenu");
-  categoryFilterBtn?.addEventListener("click", e => {
-    e.stopPropagation();
-    closeAllColumnPopovers();
-    categoryMenu?.classList.toggle("show");
-  });
-
-  // 共用類別選項點擊（頂部選單 + 表格欄位類別 Popover 同步）
-  $$(".category-option").forEach(opt => {
-    opt.addEventListener("click", e => {
-      e.stopPropagation();
-      state.currentCategory = opt.dataset.category;
-      state.currentPageIndex = 0;
-      categoryMenu?.classList.remove("show");
-      closeAllColumnPopovers();
-      refreshUI();
-    });
-  });
 
   // -------------------------------------------------------
   // 表格標題欄：排序與四個欄位直覺篩選 Popover
@@ -938,12 +898,36 @@ function bindEvents() {
   });
 
   document.addEventListener("click", e => {
-    if (!e.target.closest("#categoryFilterBtn") && !e.target.closest("#categoryMenu")) {
-      categoryMenu?.classList.remove("show");
-    }
     if (!e.target.closest(".col-popover") && !e.target.closest("[data-popover]")) {
       closeAllColumnPopovers();
     }
+  });
+
+  // 0) 消費類別多選篩選（點擊切換勾選，保持面板開啟方便連續勾選多個類別）
+  $$(".category-check-option").forEach(opt => {
+    opt.addEventListener("click", () => {
+      const cat = opt.dataset.category;
+      const idx = state.selectedCategories.indexOf(cat);
+      if (idx >= 0) {
+        state.selectedCategories.splice(idx, 1);
+      } else {
+        state.selectedCategories.push(cat);
+      }
+      state.currentPageIndex = 0;
+      refreshUI();
+    });
+  });
+
+  $("#selectAllCategoriesBtn")?.addEventListener("click", () => {
+    state.selectedCategories = [...CATEGORIES];
+    state.currentPageIndex = 0;
+    refreshUI();
+  });
+
+  $("#clearCategoriesBtn")?.addEventListener("click", () => {
+    state.selectedCategories = [];
+    state.currentPageIndex = 0;
+    refreshUI();
   });
 
   // 1) 消費內容篩選（與頂部搜尋框即時雙向同步）
