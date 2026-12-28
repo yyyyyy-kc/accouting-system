@@ -5,1120 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#f7e7a8">
   <title>💰 我的記帳本</title>
+
+  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <!-- Leaflet CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- Leaflet JS -->
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-  <style>
-    /* =========================================================
-       基本設定
-    ========================================================= */
-    :root {
-      --bg: #fffaf0;
-      --surface: #fffdf7;
-      --surface-2: #fff7dc;
-      --border: #eadfbd;
-      --text: #40372b;
-      --muted: #8b7d68;
-      --primary: #e7b94d;
-      --primary-dark: #9a681d;
-      --accent: #b96b32;
-      --accent-dark: #87491f;
-      --danger: #c94c42;
-      --success: #4c8a59;
-      --shadow: 0 8px 28px rgba(108, 78, 27, 0.08);
-      --radius: 16px;
-      --font-size: 16px;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.45; }
-    }
-    .loading-pulse {
-      animation: pulse 1.2s ease-in-out infinite;
-      color: var(--muted) !important;
-      font-weight: 600 !important;
-      font-size: 1.5rem !important;
-    }
-
-
-    /* 統一排序按鈕字體 */
-    .sort-buttons .sort-button {
-      font-size: 0.86rem;
-      font-weight: 700;
-    }
-
-    /* 類別標籤繼承 */
-    #selectedCategoryLabel {
-      font-size: inherit;
-      font-weight: inherit;
-    }
-
-    body.dark {
-      --bg: #24221d;
-      --surface: #2e2b25;
-      --surface-2: #39352c;
-      --border: #514a3e;
-      --text: #f8f0dc;
-      --muted: #b8aa8d;
-      --primary: #e7b94d;
-      --primary-dark: #f0c85f;
-      --accent: #d88a4b;
-      --accent-dark: #e39b61;
-      --danger: #ed7066;
-      --success: #76bd82;
-      --shadow: 0 8px 30px rgba(0, 0, 0, 0.24);
-    }
-
-    * { box-sizing: border-box; }
-    html { font-size: var(--font-size); scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      background: radial-gradient(circle at top left, rgba(248, 224, 139, 0.20), transparent 35%), var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-      transition: background .25s ease, color .25s ease;
-      min-height: 100vh;
-    }
-
-    /* =========================================================
-       標題欄 (美化)
-    ========================================================= */
-    .app-header {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: linear-gradient(135deg, #fdf6e3 0%, #f7e7a8 100%);
-      border-bottom: 2px solid #e6d5a8;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.04);
-      transition: background .25s ease;
-    }
-    body.dark .app-header {
-      background: linear-gradient(135deg, #2e2b25 0%, #3a352b 100%);
-      border-bottom-color: #514a3e;
-    }
-
-    .header-inner {
-      max-width: 1240px;
-      margin: auto;
-      min-height: 78px;
-      padding: 12px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-    .brand-icon {
-      width: 50px;
-      height: 50px;
-      display: grid;
-      place-items: center;
-      border-radius: 13px;
-      background: linear-gradient(145deg, #fff3d6, #f7e0b0);
-      box-shadow: 0 2px 8px rgba(150, 100, 30, 0.15);
-      font-size: 28px;
-    }
-    .brand-title {
-      font-weight: 900;
-      font-size: 1.2rem;
-      letter-spacing: .02em;
-      text-shadow: 0 1px 2px rgba(255,215,0,0.2);
-    }
-    .brand-subtitle {
-      color: var(--muted);
-      font-size: .76rem;
-      margin-top: 2px;
-    }
-
-    /* 搜尋框 (桌面) */
-    .header-search {
-      display: flex;
-      align-items: center;
-      flex: 0 1 260px;
-      min-width: 120px;
-      margin: 0 12px;
-      position: relative;
-    }
-    .header-search input {
-      width: 100%;
-      padding: 8px 14px;
-      border-radius: 30px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      transition: all 0.2s;
-      outline: 0;
-      color: var(--text);
-    }
-    .header-search input:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(231,185,77,0.2);
-    }
-    .header-search #searchToggle {
-      display: none; /* 桌面隱藏，手機顯示（但手機第二行常駐，也不需要了） */
-    }
-
-    .header-tools {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      position: relative;
-    }
-    button, input, select { font: inherit; }
-    button { border: 0; cursor: pointer; }
-    .tool-btn {
-      min-height: 40px;
-      padding: 8px 12px;
-      border-radius: 11px;
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      transition: transform .15s ease, background .15s ease, border-color .15s ease;
-    }
-    .tool-btn:hover {
-      background: var(--surface-2);
-      border-color: var(--primary);
-    }
-    .tool-btn:active { transform: scale(.97); }
-
-    .tool-btn.active {
-      background: var(--accent);
-      color: white;
-      border-color: var(--accent);
-      font-weight: 800;
-    }
-
-    .tool-btn.active:hover {
-      background: var(--accent-dark);
-      color: white;
-      border-color: var(--accent-dark);
-    }
-
-    .primary-btn {
-      background: var(--accent);
-      color: white;
-      border-color: var(--accent);
-      font-weight: 800;
-    }
-    .primary-btn:hover {
-      background: var(--accent-dark);
-      color: white;
-    }
-    .icon-btn {
-      width: 40px;
-      min-width: 40px;
-      padding: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      line-height:1;
-      font-size: 1.2rem;
-    }
-
-    .font-control {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-    }
-    .font-control span {
-      font-size: .78rem;
-      color: var(--muted);
-    }
-    .font-control input {
-      width: 75px;
-      accent-color: var(--accent);
-    }
-    .user-status {
-      font-size: .75rem;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-
-    /* 更多選單 (手機) */
-    .more-menu {
-      display: none;
-      position: absolute;
-      top: calc(100% + 8px);
-      left: 0;
-      z-index:40;
-      min-width: 180px;
-      width:auto;
-      max-height: 260px;
-      overflow-y:auto;
-      padding: 7px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
-    }
-    .more-menu.show { display: block; }
-    .more-item {
-      display: block;
-      width: 100%;
-      padding: 10px 14px;
-      background: transparent;
-      border: 0;
-      text-align: left;
-      color: var(--text);
-      border-radius: 8px;
-      font-size: .9rem;
-    }
-    .more-item:hover {
-      background: var(--surface-2);
-    }
-    .hide-desktop { display: none; } /* 預設隱藏，手機顯示 */
-
-    /* =========================================================
-       Main
-    ========================================================= */
-    main {
-      max-width: 1240px;
-      margin: auto;
-      padding: 20px;
-    }
-
-    .dashboard {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-bottom: 16px;
-    }
-    .stat-card {
-      position: relative;
-      min-height: 150px;
-      padding: 24px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-    .stat-card::after {
-      content: "";
-      position: absolute;
-      width: 120px;
-      height: 120px;
-      right: -40px;
-      bottom: -50px;
-      border-radius: 50%;
-      background: rgba(231, 185, 77, .12);
-    }
-    .stat-label {
-      color: var(--muted);
-      font-weight: 700;
-      font-size: .9rem;
-    }
-    .stat-number {
-      margin-top: 12px;
-      font-size: clamp(2rem, 4vw, 3rem);
-      font-weight: 950;
-      color: var(--accent-dark);
-      letter-spacing: -.04em;
-    }
-    .stat-unit {
-      font-size: .82rem;
-      color: var(--muted);
-      margin-left: 5px;
-    }
-
-    /* 篩選工具欄 */
-    .filter-toolbar {
-      position: relative;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px 16px;
-      margin: 16px 0;
-      box-shadow: var(--shadow);
-    }
-    .filter-row {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .filter-chips {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding: 4px 0;
-      flex: 1;
-      -webkit-overflow-scrolling: touch;
-    }
-    .filter-chips::-webkit-scrollbar { display: none; }
-
-
-    .filter-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      padding-top: 12px;
-      margin-top: 10px;
-      border-top: 1px dashed var(--border);
-    }
-    .filter-panel.hidden { display: none; }
-    .filter-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .filter-group label {
-      font-weight: 700;
-      color: var(--muted);
-      font-size: 0.85rem;
-    }
-    .category-filter-wrap { position: relative; }
-    .funnel-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--border);
-    }
-    .funnel-btn:hover,
-    .funnel-btn.active {
-      background: var(--surface-2);
-      color: var(--accent);
-    }
-    .category-menu {
-      position: absolute;
-      top: calc(100% + 8px);
-      left: 0;
-      z-index: 40;
-      width: 190px;
-      max-height: 260px;
-      overflow-y: auto;
-      padding: 7px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      box-shadow: 0 15px 35px rgba(0,0,0,.15);
-      display: none;
-    }
-    .category-menu.show { display: block; }
-    .category-option {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px;
-      border-radius: 8px;
-      background: transparent;
-      color: var(--text);
-      text-align: left;
-    }
-    .category-option:hover,
-    .category-option.active { background: var(--surface-2); }
-    .sort-buttons {
-      display: flex;
-      gap: 6px;
-    }
-    .sort-buttons .sort-button {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 4px 10px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-    .sort-buttons .sort-button:hover { border-color: var(--primary); }
-
-    .chart-section {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 16px;
-      box-shadow: var(--shadow);
-    }
-    .section-title {
-      font-weight: 900;
-      margin-bottom: 10px;
-    }
-    .chart-wrap {
-      height: 250px;
-      position: relative;
-    }
-    .no-chart {
-      height: 100%;
-      display: grid;
-      place-items: center;
-      color: var(--muted);
-    }
-
-    .records-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-    .records-top {
-      padding: 15px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-    }
-    .records-title {
-      font-weight: 900;
-      font-size: 1.05rem;
-    }
-    .record-count {
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-
-    .table-header {
-      display: grid;
-      grid-template-columns: 105px minmax(0, 1fr) 150px 90px;
-      align-items: center;
-      min-height: 48px;
-      padding: 0 16px;
-      background: var(--surface-2);
-      color: var(--muted);
-      font-size: .78rem;
-      font-weight: 800;
-    }
-    .table-header .sort-button {
-      background: transparent;
-      border: 0;
-      color: inherit;
-      padding: 4px;
-      font-weight: inherit;
-    }
-    .table-header .sort-button:hover { color: var(--accent); }
-
-    .record-list { width: 100%; }
-    .record-row {
-      display: grid;
-      grid-template-columns: 105px minmax(0, 1fr) 150px 90px;
-      align-items: center;
-      min-height: 66px;
-      padding: 0 16px;
-      border-bottom: 1px solid var(--border);
-      cursor: pointer;
-      transition: background .15s ease;
-    }
-    .record-row:hover { background: var(--surface-2); }
-    .record-row:last-child { border-bottom: 0; }
-    .record-id {
-      color: var(--muted);
-      font-size: .85rem;
-    }
-    .amount {
-      color: var(--accent-dark);
-      font-weight: 900;
-      text-align: right;
-      padding-right: 10px;
-      white-space: nowrap;
-    }
-    .content {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      padding-right: 15px;
-      font-weight: 700;
-    }
-    .date {
-      color: var(--muted);
-      font-size: .8rem;
-    }
-    .row-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 4px;
-      opacity: 0;
-      transition: opacity .15s ease;
-    }
-    .record-row:hover .row-actions { opacity: 1; }
-    .row-action {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      background: transparent;
-      color: var(--muted);
-    }
-    .row-action:hover {
-      background: var(--surface-2);
-      color: var(--accent);
-    }
-
-    .category-badge {
-      display: inline-flex;
-      align-items: center;
-      width: fit-content;
-      padding: 4px 8px;
-      border-radius: 7px;
-      font-size: .72rem;
-      font-weight: 800;
-      white-space: nowrap;
-    }
-
-    .exclude-badge {
-      display: inline-block;
-      margin-left: 8px;
-      padding: 2px 8px;
-      border-radius: 10px;
-      background: #e8e0d8;
-      color: #6b5f4e;
-      font-size: 0.7rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    body.dark .exclude-badge {
-      background: #3d3a32;
-      color: #b8aa8d;
-    }
-
-    .cat-餐飲 { background: #ffe1c7; color: #984b13; }
-    .cat-交通 { background: #dceaff; color: #315b9a; }
-    .cat-購物 { background: #f6d9ec; color: #8c3f72; }
-    .cat-娛樂 { background: #e5ddff; color: #624aa0; }
-    .cat-房租 { background: #d9efe0; color: #37724b; }
-    .cat-醫療 { background: #d8eeee; color: #337276; }
-    .cat-生活費 { background: #f7e0b0; color: #6b5f3e; } /* 可自訂顏色 */
-    .cat-學費 { background: #d4c4f0; color: #4a3a6b; }   /* 可自訂顏色 */
-    .cat-其他 { background: #e7e4df; color: #625d54; }
-    body.dark .cat-餐飲,
-    body.dark .cat-交通,
-    body.dark .cat-購物,
-    body.dark .cat-娛樂,
-    body.dark .cat-房租,
-    body.dark .cat-醫療,
-    body.dark .cat-生活費,
-    body.dark .cat-學費,
-    body.dark .cat-其他 { filter: brightness(.78); }
-
-    .empty {
-      padding: 60px 20px;
-      text-align: center;
-      color: var(--muted);
-    }
-    .empty-icon {
-      font-size: 40px;
-      margin-bottom: 8px;
-    }
-
-    /* 模態框 */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-      background: rgba(30, 25, 15, .48);
-      backdrop-filter: blur(5px);
-    }
-    .modal-backdrop.show { display: flex; }
-    .modal {
-      width: min(560px, 100%);
-      max-height: min(850px, 92vh);
-      overflow-y: auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      box-shadow: 0 25px 70px rgba(0,0,0,.25);
-      animation: modalIn .18s ease;
-    }
-    @keyframes modalIn {
-      from { opacity: 0; transform: translateY(12px) scale(.98); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    .modal-header {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 16px 18px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-    .modal-title {
-      font-weight: 950;
-      font-size: 1.08rem;
-    }
-    .modal-body { padding: 18px; }
-    .modal-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      padding: 15px 18px;
-      border-top: 1px solid var(--border);
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .form-group.full { grid-column: 1 / -1; }
-    .form-label {
-      font-size: .82rem;
-      color: var(--muted);
-      font-weight: 800;
-    }
-    .form-control {
-      width: 100%;
-      min-height: 44px;
-      padding: 9px 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      outline: 0;
-      background: var(--surface-2);
-      color: var(--text);
-    }
-    .form-control:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(231,185,77,.15);
-    }
-    .location-row {
-      display: flex;
-      gap: 7px;
-    }
-    .location-row .form-control { min-width: 0; }
-    .quick-money {
-      display: flex;
-      gap: 6px;
-      margin-top: 6px;
-    }
-    .quick-money button {
-      padding: 6px 9px;
-      border-radius: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--accent-dark);
-      font-weight: 800;
-    }
-    .quick-money button:hover { background: var(--surface-2); }
-
-    .detail-card {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 15px;
-    }
-    .detail-amount {
-      font-size: 2.1rem;
-      font-weight: 950;
-      color: var(--accent-dark);
-      margin-bottom: 15px;
-    }
-    .detail-item {
-      display: grid;
-      grid-template-columns: 90px 1fr;
-      gap: 10px;
-      padding: 9px 0;
-      border-bottom: 1px dashed var(--border);
-    }
-    .detail-item:last-child { border-bottom: 0; }
-    .detail-label {
-      color: var(--muted);
-      font-size: .82rem;
-      font-weight: 800;
-    }
-    .detail-value { word-break: break-word; }
-
-    .toast-container {
-      position: fixed;
-      top: 90px;
-      left: 50%;
-      z-index: 200;
-      transform: translateX(-50%);
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      pointer-events: none;
-    }
-    .toast {
-      min-width: 220px;
-      padding: 11px 16px;
-      border-radius: 11px;
-      background: #3c3329;
-      color: white;
-      box-shadow: 0 10px 30px rgba(0,0,0,.2);
-      text-align: center;
-      animation: toastIn .2s ease, toastOut .25s ease 1.75s forwards;
-    }
-    @keyframes toastIn {
-      from { opacity: 0; transform: translateY(-10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes toastOut {
-      to { opacity: 0; transform: translateY(-10px); }
-    }
-
-    /* =========================================================
-       手機響應式 (兩行頂欄)
-    ========================================================= */
-    @media (max-width: 700px) {
-      body { font-size: 16px; }
-      .header-inner {
-        min-height: auto;
-        padding: 8px 12px 10px;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-      }
-
-      /* 第一行：品牌 + 工具按鈕 */
-      .brand {
-        flex: 0 0 auto;
-      }
-      .brand-icon {
-        width: 40px;
-        height: 40px;
-        font-size: 23px;
-      }
-      .brand-subtitle { display: none; }
-      .brand-title { font-size: 1rem; }
-
-      .header-tools {
-        flex: 1 1 auto;
-        justify-content: flex-end;
-        gap: 4px;
-      }
-
-      /* 第二行：搜尋框 - 佔滿整行 */
-      .header-search {
-        flex: 0 0 100%;
-        order: 3;
-        margin: 4px 0 2px;
-        min-width: 0;
-      }
-      .header-search input {
-        display: block;
-        width: 100%;
-        padding: 10px 14px;
-        font-size: 1rem;
-        border-radius: 30px;
-        background: var(--surface-2);
-        border-color: var(--border);
-      }
-      .header-search input:focus {
-        border-color: var(--primary);
-        box-shadow: 0 0 0 3px rgba(231,185,77,0.15);
-      }
-      .header-search #searchToggle {
-        display: none; /* 搜尋框常駐，無需切換 */
-      }
-
-      /* 工具按鈕精簡 */
-      .header-tools .tool-btn.hide-mobile-text span { display: none; }
-      .font-control { display: none; }
-      .hide-mobile { display: none !important; }
-      .hide-desktop { display: inline-flex; }
-
-      .more-menu {
-        right: 0;
-        left: auto;
-        min-width: 160px;
-      }
-
-      main {
-        padding: 14px 12px calc(30px + env(safe-area-inset-bottom));
-      }
-      .dashboard {
-        grid-template-columns: 1fr;
-        gap: 10px;
-      }
-      .stat-card {
-        min-height: 118px;
-        padding: 18px;
-      }
-      .stat-number { font-size: 2.15rem; }
-
-      #moreFilterBtn { display: inline-flex; }
-      .filter-panel {
-        flex-direction: column;
-        gap: 12px;
-      }
-      .filter-group { flex-wrap: wrap; }
-      .filter-group label { width: 100%; }
-      .category-filter-wrap { width: 100%; }
-      .category-menu {
-        position: static;
-        max-height: 200px;
-        overflow-y: auto;
-        width: 100%;
-        margin-top: 6px;
-        border-radius: 10px;
-      }
-      .sort-buttons { flex-wrap: wrap; }
-
-      .chart-section {
-        padding: 13px;
-        border-radius: 14px;
-      }
-      .chart-wrap { height: 215px; }
-      .records-panel { border-radius: 14px; }
-      .records-top { padding: 13px; }
-
-      .table-header { display: none; }
-      .record-list { display: flex; flex-direction: column; }
-      .record-row {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        grid-template-areas:
-          "content amount"
-          "meta amount";
-        gap: 5px 10px;
-        min-height: 78px;
-        padding: 13px 14px;
-        align-items: center;
-        position: relative;
-      }
-      .record-row:hover { background: transparent; }
-      .record-id { display: none; }
-      .content {
-        grid-area: content;
-        padding: 0;
-        font-size: .96rem;
-      }
-      .date {
-        grid-area: meta;
-        font-size: .73rem;
-      }
-      .date::before { content: "🕒 "; }
-      .amount {
-        grid-area: amount;
-        padding: 0;
-        font-size: 1.02rem;
-        align-self: center;
-      }
-      .category-badge { margin-right: 6px; }
-      .row-actions { display: none; }
-      .record-row::after {
-        content: "";
-        position: absolute;
-        left: 14px;
-        right: 14px;
-        bottom: 0;
-        border-bottom: 1px solid var(--border);
-      }
-
-      .form-grid { grid-template-columns: 1fr; }
-      .form-group.full { grid-column: auto; }
-      .modal-backdrop {
-        align-items: flex-end;
-        padding: 0;
-      }
-      .modal {
-        width: 100%;
-        max-height: 92vh;
-        border-radius: 20px 20px 0 0;
-      }
-      .modal-header { padding: 14px 16px; }
-      .modal-body { padding: 16px; }
-      .modal-footer {
-        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-      }
-      .modal-footer button {
-        min-height: 45px;
-        flex: 1;
-      }
-      .location-row { flex-direction: column; }
-      .location-row button { min-height: 44px; }
-      .quick-money button {
-        min-height: 40px;
-        flex: 1;
-      }
-
-      .toast-container {
-        top: 72px;
-        width: calc(100% - 28px);
-      }
-      .toast { width: 100%; }
-    }
-
-    @media (max-width: 380px) {
-      .brand-title { font-size: .95rem; }
-      .header-tools .tool-btn {
-        width: 40px;
-        padding: 0;
-        font-size: 0;
-      }
-      .header-tools .tool-btn::first-letter { font-size: 18px; }
-      .stat-number { font-size: 1.9rem; }
-    }
-
-    /* 帳本切換欄 */
-    .book-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 16px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 6px 6px 6px 12px;
-      box-shadow: var(--shadow);
-    }
-    .book-list {
-      display: flex;
-      flex: 1;
-      gap: 4px;
-      overflow-x: auto;
-      padding: 2px 0;
-    }
-    .book-item {
-      flex: 1 1 0;
-      min-width: 120px;
-      padding: 8px 4px;
-      text-align: center;
-      border-radius: 20px;
-      background: transparent;
-      color: var(--text);
-      border: none;
-      font-weight: 600;
-      font-size: 0.9rem;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: background 0.2s, color 0.2s;
-      position: relative;
-      touch-action: manipulation;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-    .book-item.active {
-      background: var(--accent);
-      color: white;
-    }
-    @media (hover: hover) {
-      .book-item:hover {
-        background: var(--surface-2);
-      }
-      .book-item.active:hover {
-        background: var(--accent-dark);
-      }
-    }
-
-    @media (max-width: 700px) {
-      .filter-row {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        padding-bottom: 4px;
-        gap: 8px;
-      }
-      .filter-row::-webkit-scrollbar { display: none; }
-      .filter-row .tool-btn {
-        flex: 0 0 auto;
-        min-height: 42px;
-        padding: 8px 14px;
-        font-size: 0.9rem;
-        white-space: nowrap;
-      }
-      /* 月份 input 在手機上縮短一點 */
-      #monthPicker {
-        width: 95px;
-        font-size: 0.85rem;
-      }
-    }
-
-    .book-item .delete-book {
-      display: none;
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--danger);
-      color: white;
-      font-size: 12px;
-      line-height: 18px;
-      text-align: center;
-      border: none;
-      cursor: pointer;
-    }
-    .book-item:hover .delete-book {
-      display: block;
-    }
-    .book-add-btn {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 50%;
-      width: 34px;
-      height: 34px;
-      font-size: 1.4rem;
-      font-weight: 300;
-      color: var(--text);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: 0.2s;
-    }
-    .book-add-btn:hover {
-      background: var(--primary);
-      color: white;
-    }
-    @media (max-width: 700px) {
-      .book-item {
-        font-size: 0.8rem;
-        padding: 6px 2px;
-        min-width: 100px;
-      }
-      .book-add-btn {
-        width: 30px;
-        height: 30px;
-        font-size: 1.2rem;
-      }
-      .book-item .delete-book {
-        top: -4px;
-        right: -4px;
-        width: 16px;
-        height: 16px;
-        font-size: 10px;
-        line-height: 16px;
-      }
-    }
-
-    @media (max-width: 700px) {
-      #mapPickerModal .modal {
-        max-width: 100%;
-        height: 100vh;
-        border-radius: 0;
-      }
-    }
-
-  </style>
+  <!-- 主樣式表 -->
+  <link rel="stylesheet" href="./css/style.css">
 </head>
 
 <body>
 <!-- =======================================================
-     標題欄 (手機兩行版)
+     標題欄 (手機兩行響應式)
 ======================================================= -->
 <header class="app-header">
   <div class="header-inner">
@@ -1130,29 +29,30 @@
       </div>
     </div>
 
-    <!-- 搜尋框（手機第二行） -->
+    <!-- 搜尋框 -->
     <div class="header-search">
       <input id="searchInput" type="search" placeholder="搜尋消費內容或地點..." autocomplete="off">
-      <!-- 手機不再需要切換按鈕，但保留以備不時之需，可隱藏 -->
       <button id="searchToggle" class="tool-btn" type="button" aria-label="搜尋" style="display:none;">🔍</button>
     </div>
 
     <div class="header-tools">
-      <button id="themeBtn" class="tool-btn icon-btn" type="button" title="深色／淺色">🌓</button>
+      <button id="themeBtn" class="tool-btn icon-btn" type="button" title="深色／淺色模式">🌓</button>
+      <button id="syncBtn" class="tool-btn icon-btn hide-mobile" type="button" title="重新同步雲端資料">🔄</button>
       <button id="addBtn" class="tool-btn primary-btn" type="button">➕ <span>新增</span></button>
 
       <!-- 更多選單按鈕 (手機顯示) -->
       <button id="moreMenuBtn" class="tool-btn icon-btn hide-desktop" type="button" aria-label="更多">⋯</button>
       <div id="moreMenu" class="more-menu">
-        <button id="mobileExportBtn" class="more-item">📤 匯出</button>
-        <button id="mobileImportBtn" class="more-item">📥 匯入</button>
-        <button id="mobileLoginBtn" class="more-item">🔑 登入</button>
+        <button id="mobileSyncBtn" class="more-item" type="button">🔄 重新同步</button>
+        <button id="mobileExportBtn" class="more-item" type="button">📤 匯出</button>
+        <button id="mobileImportBtn" class="more-item" type="button">📥 匯入</button>
+        <button id="mobileLoginBtn" class="more-item" type="button">🔑 登入</button>
       </div>
 
-      <!-- 桌面專用按鈕 (手機隱藏) -->
-      <span id="userStatus" class="user-status hide-mobile">🔒 未登入</span>
+      <!-- 桌面專用工具 (手機隱藏) -->
+      <span id="userStatus" class="user-status hide-mobile">🔒 檢查中...</span>
       <button id="loginBtn" class="tool-btn hide-mobile" type="button">🔑 登入</button>
-      <button id="exportBtn" class="tool-btn hide-mobile-text hide-mobile" type="button" title="匯出 CSV">📤 <span>匯出</span></button>
+      <button id="exportBtn" class="tool-btn hide-mobile-text hide-mobile" type="button" title="選擇時段匯出資料">📤 <span>匯出</span></button>
       <button id="importBtn" class="tool-btn hide-mobile-text hide-mobile" type="button" title="匯入資料">📥 <span>匯入</span></button>
       <input id="fileInput" type="file" accept=".csv,.json" hidden>
       <div class="font-control hide-mobile">
@@ -1164,17 +64,16 @@
 </header>
 
 <!-- =======================================================
-     Main
+     主內容區
 ======================================================= -->
 <main>
-
   <!-- 帳本切換欄 -->
   <div id="bookBar" class="book-bar">
     <div id="bookList" class="book-list"></div>
-    <button id="addBookBtn" class="book-add-btn" title="新增帳本">＋</button>
+    <button id="addBookBtn" class="book-add-btn" type="button" title="新增帳本">＋</button>
   </div>
 
-  <!-- Dashboard -->
+  <!-- 統計儀表板 -->
   <section class="dashboard">
     <article class="stat-card">
       <div class="stat-label">總消費次數</div>
@@ -1188,57 +87,36 @@
     </article>
   </section>
 
-  <!-- 篩選工具欄 -->
+  <!-- 快速檢視工具欄 -->
   <div class="filter-toolbar">
     <div class="filter-row">
-      <button id="categoryFilterBtn" class="tool-btn" type="button">
-        📂 類別 <span id="selectedCategoryLabel">全部</span> ▾
-      </button>
       <button id="viewAllBtn" class="tool-btn active" type="button">📋 所有記錄</button>
-      <label id="viewMonthBtn" class="tool-btn" style="cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
-        📅
-        <input id="monthPicker" type="month" style="border:0; background:transparent; outline:0; font:inherit; color:inherit; cursor:pointer; width:110px;">
-      </label>
-      <button id="moreFilterBtn" class="tool-btn" type="button">⚙️ 篩選</button>
+      <button id="viewMonthBtn" class="tool-btn" type="button">📅 <span id="viewMonthLabel">選擇月份</span></button>
+      <button id="categoryFilterBtn" class="tool-btn" type="button">
+        📂 類別：<span id="selectedCategoryLabel">全部</span> ▾
+      </button>
+      <button id="resetAllFiltersBtn" class="tool-btn reset-filters-btn hidden" type="button">↺ 清除全部篩選</button>
     </div>
 
-  <div id="filterPanel" class="filter-panel hidden">
-    <!-- 第一行：日期快速篩選 -->
-    <div class="filter-group date-group">
-      <button class="filter-chip active" data-period="all">📊 全部</button>
-      <button class="filter-chip" data-period="today">📅 今日</button>
-      <button class="filter-chip" data-period="week">📅 本週</button>
-      <button class="filter-chip" data-period="month">📅 本月</button>
-    </div>
-    <!-- 第二行：排序按鈕 -->
-    <div class="filter-group">
-      <label>排序</label>
-      <div class="sort-buttons">
-        <button class="sort-button" data-sort="time">時間 ↕</button>
-        <button class="sort-button" data-sort="content">內容 ↕</button>
-        <button class="sort-button" data-sort="amount">金額 ↕</button>
-      </div>
-    </div>
-  </div>
+    <!-- 已啟用的篩選條件標籤列 -->
+    <div id="activeFiltersBar" class="active-filters-bar hidden"></div>
 
-  <!-- 全域類別選單（桌面與手機共用） -->
+    <!-- 頂部類別選單 -->
     <div id="categoryMenu" class="category-menu">
-  <!-- 所有類別選項，保持不變 -->
-      <button class="category-option active" data-category="all">◉ 全部類別</button>
-      <button class="category-option" data-category="餐飲"><span class="category-badge cat-餐飲">餐飲</span></button>
-      <button class="category-option" data-category="交通"><span class="category-badge cat-交通">交通</span></button>
-      <button class="category-option" data-category="購物"><span class="category-badge cat-購物">購物</span></button>
-      <button class="category-option" data-category="娛樂"><span class="category-badge cat-娛樂">娛樂</span></button>
-      <button class="category-option" data-category="房租"><span class="category-badge cat-房租">房租</span></button>
-      <button class="category-option" data-category="醫療"><span class="category-badge cat-醫療">醫療</span></button>
-      <button class="category-option" data-category="生活費"><span class="category-badge cat-生活費">生活費</span></button>
-      <button class="category-option" data-category="學費"><span class="category-badge cat-學費">學費</span></button>
-      <button class="category-option" data-category="其他"><span class="category-badge cat-其他">其他</span></button>
+      <button class="category-option active" type="button" data-category="all">◉ 全部類別</button>
+      <button class="category-option" type="button" data-category="餐飲"><span class="category-badge cat-餐飲">餐飲</span></button>
+      <button class="category-option" type="button" data-category="交通"><span class="category-badge cat-交通">交通</span></button>
+      <button class="category-option" type="button" data-category="購物"><span class="category-badge cat-購物">購物</span></button>
+      <button class="category-option" type="button" data-category="娛樂"><span class="category-badge cat-娛樂">娛樂</span></button>
+      <button class="category-option" type="button" data-category="房租"><span class="category-badge cat-房租">房租</span></button>
+      <button class="category-option" type="button" data-category="醫療"><span class="category-badge cat-醫療">醫療</span></button>
+      <button class="category-option" type="button" data-category="生活費"><span class="category-badge cat-生活費">生活費</span></button>
+      <button class="category-option" type="button" data-category="學費"><span class="category-badge cat-學費">學費</span></button>
+      <button class="category-option" type="button" data-category="其他"><span class="category-badge cat-其他">其他</span></button>
     </div>
-
   </div>
 
-  <!-- 圖表 -->
+  <!-- 圓餅圖分析 -->
   <section class="chart-section">
     <div class="section-title">📊 消費類別分析</div>
     <div class="chart-wrap">
@@ -1247,9 +125,10 @@
     </div>
   </section>
 
+  <!-- 分頁切換 -->
   <div id="paginationContainer"></div>
 
-  <!-- 記錄清單 -->
+  <!-- 歷史消費記錄清單 -->
   <section class="records-panel">
     <div class="records-top">
       <div class="records-title">
@@ -1258,18 +137,251 @@
       </div>
       <span id="recordCount" class="record-count"></span>
     </div>
-    <div class="table-header">
-      <div>類別</div>
-      <div><button class="sort-button" data-sort="content">消費內容 ↕</button></div>
-      <div><button class="sort-button" data-sort="amount">消費金額 ↕</button></div>
-      <div>操作</div>
+
+    <!-- 欄位標題列（整合類別、內容、時間、價格的直覺排序與篩選） -->
+    <div class="table-header-wrap" id="tableHeaderWrap">
+      <div class="table-header" id="tableHeader">
+        <!-- 1. 類別 -->
+        <div class="th-cell">
+          <span class="th-label">類別</span>
+          <button id="thCategoryBtn" class="th-icon-btn" type="button" data-popover="colCategoryPopover" title="篩選類別">▾</button>
+        </div>
+
+        <!-- 2. 消費內容 -->
+        <div class="th-cell">
+          <button class="sort-button th-sort-btn" type="button" data-sort="content">消費內容 <span class="sort-indicator">↕</span></button>
+          <button id="thContentBtn" class="th-icon-btn" type="button" data-popover="colContentPopover" title="篩選消費內容或地點">🔍</button>
+        </div>
+
+        <!-- 3. 消費時間 -->
+        <div class="th-cell">
+          <button class="sort-button th-sort-btn" type="button" data-sort="time">消費時間 <span class="sort-indicator">↓</span></button>
+          <button id="thTimeBtn" class="th-icon-btn" type="button" data-popover="colTimePopover" title="篩選消費時間">▾</button>
+        </div>
+
+        <!-- 4. 消費金額 (價格) -->
+        <div class="th-cell th-cell-right">
+          <button class="sort-button th-sort-btn" type="button" data-sort="amount">消費金額 <span class="sort-indicator">↕</span></button>
+          <button id="thAmountBtn" class="th-icon-btn" type="button" data-popover="colAmountPopover" title="篩選價格區間">▾</button>
+        </div>
+
+        <!-- 5. 操作 -->
+        <div class="th-cell th-cell-right th-actions-cell">
+          <span class="th-label">操作</span>
+        </div>
+      </div>
+
+      <!-- 欄位下拉篩選面板 1：類別 -->
+      <div id="colCategoryPopover" class="col-popover">
+        <div class="popover-title">📂 篩選消費類別</div>
+        <div class="col-cat-grid">
+          <button class="category-option active" type="button" data-category="all">◉ 全部類別</button>
+          <button class="category-option" type="button" data-category="餐飲"><span class="category-badge cat-餐飲">餐飲</span></button>
+          <button class="category-option" type="button" data-category="交通"><span class="category-badge cat-交通">交通</span></button>
+          <button class="category-option" type="button" data-category="購物"><span class="category-badge cat-購物">購物</span></button>
+          <button class="category-option" type="button" data-category="娛樂"><span class="category-badge cat-娛樂">娛樂</span></button>
+          <button class="category-option" type="button" data-category="房租"><span class="category-badge cat-房租">房租</span></button>
+          <button class="category-option" type="button" data-category="醫療"><span class="category-badge cat-醫療">醫療</span></button>
+          <button class="category-option" type="button" data-category="生活費"><span class="category-badge cat-生活費">生活費</span></button>
+          <button class="category-option" type="button" data-category="學費"><span class="category-badge cat-學費">學費</span></button>
+          <button class="category-option" type="button" data-category="其他"><span class="category-badge cat-其他">其他</span></button>
+        </div>
+      </div>
+
+      <!-- 欄位下拉篩選面板 2：消費內容 -->
+      <div id="colContentPopover" class="col-popover">
+        <div class="popover-title">🔍 篩選消費內容／地點</div>
+        <input id="colContentInput" class="form-control popover-input" type="search" placeholder="輸入內容或地點關鍵字..." autocomplete="off">
+        <div class="popover-actions">
+          <button id="clearContentFilterBtn" class="tool-btn popover-btn" type="button">清除</button>
+          <button class="tool-btn primary-btn popover-btn" type="button" data-close-popover>完成</button>
+        </div>
+      </div>
+
+      <!-- 欄位下拉篩選面板 3：消費時間 -->
+      <div id="colTimePopover" class="col-popover col-popover-wide">
+        <div class="popover-title">📅 快速時間篩選</div>
+        <div class="popover-chips">
+          <button class="filter-chip active" type="button" data-period="all">全部</button>
+          <button class="filter-chip" type="button" data-period="today">今日</button>
+          <button class="filter-chip" type="button" data-period="week">本週</button>
+          <button class="filter-chip" type="button" data-period="month">本月</button>
+        </div>
+        <div class="popover-divider"></div>
+        <div class="popover-title">指定月份／自訂起訖日</div>
+        <button id="colOpenMonthPickerBtn" class="tool-btn popover-full-btn" type="button">📅 選擇單一月份...</button>
+        <div class="popover-range-row">
+          <div class="popover-field">
+            <label for="colDateFrom">開始日期</label>
+            <input id="colDateFrom" class="form-control popover-input" type="date">
+          </div>
+          <div class="popover-field">
+            <label for="colDateTo">結束日期</label>
+            <input id="colDateTo" class="form-control popover-input" type="date">
+          </div>
+        </div>
+        <div class="popover-actions">
+          <button id="clearTimeFilterBtn" class="tool-btn popover-btn" type="button">重設時間</button>
+          <button id="applyTimeRangeBtn" class="tool-btn primary-btn popover-btn" type="button">套用區間</button>
+        </div>
+      </div>
+
+      <!-- 欄位下拉篩選面板 4：消費金額 (價格) -->
+      <div id="colAmountPopover" class="col-popover col-popover-wide">
+        <div class="popover-title">💰 篩選價格區間 (NTD)</div>
+        <div class="popover-range-row">
+          <div class="popover-field">
+            <label for="minAmountInput">最低金額</label>
+            <input id="minAmountInput" class="form-control popover-input" type="number" min="0" step="1" placeholder="0">
+          </div>
+          <div class="popover-field">
+            <label for="maxAmountInput">最高金額</label>
+            <input id="maxAmountInput" class="form-control popover-input" type="number" min="0" step="1" placeholder="不限">
+          </div>
+        </div>
+        <div class="popover-chips" style="margin-top:10px;">
+          <button class="filter-chip" type="button" data-price-preset="0-100">≤ 100</button>
+          <button class="filter-chip" type="button" data-price-preset="100-500">100 ~ 500</button>
+          <button class="filter-chip" type="button" data-price-preset="500-1000">500 ~ 1000</button>
+          <button class="filter-chip" type="button" data-price-preset="1000-">≥ 1000</button>
+        </div>
+        <div class="popover-actions">
+          <button id="clearAmountFilterBtn" class="tool-btn popover-btn" type="button">清除</button>
+          <button id="applyAmountFilterBtn" class="tool-btn primary-btn popover-btn" type="button">套用價格</button>
+        </div>
+      </div>
     </div>
+
     <div id="recordList" class="record-list"></div>
   </section>
 </main>
 
 <!-- =======================================================
-     新增/編輯 彈窗
+     月份選擇器彈窗 (解決原生月曆預設直接按確認無法觸發的問題)
+======================================================= -->
+<div id="monthPickerModal" class="modal-backdrop">
+  <div class="modal modal-compact">
+    <div class="modal-header">
+      <div class="modal-title">📅 選擇檢視月份</div>
+      <button class="tool-btn icon-btn" data-close="monthPickerModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="year-switcher">
+        <button id="prevYearBtn" class="tool-btn icon-btn" type="button" aria-label="上一年">◀</button>
+        <div id="pickerYearDisplay" class="year-display">2026 年</div>
+        <button id="nextYearBtn" class="tool-btn icon-btn" type="button" aria-label="下一年">▶</button>
+      </div>
+      <div id="monthGrid" class="month-grid"></div>
+    </div>
+    <div class="modal-footer">
+      <button id="jumpCurrentMonthBtn" class="tool-btn" type="button">本月</button>
+      <button id="confirmMonthPickerBtn" class="tool-btn primary-btn" type="button">✔ 確認查看</button>
+      <button class="tool-btn" data-close="monthPickerModal" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- =======================================================
+     選擇時段匯出彈窗
+======================================================= -->
+<div id="exportModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📤 匯出消費記錄</div>
+      <button class="tool-btn icon-btn" data-close="exportModal" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label" for="exportBookScope">匯出帳本範圍</label>
+          <select id="exportBookScope" class="form-control">
+            <option value="current">目前帳本</option>
+            <option value="all">全部帳本合併</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="exportFormatSelect">檔案格式</label>
+          <select id="exportFormatSelect" class="form-control">
+            <option value="csv">CSV（Excel 試算表相容）</option>
+            <option value="json">JSON（完整資料備份）</option>
+          </select>
+        </div>
+
+        <div class="form-group full">
+          <label class="form-label">選擇匯出時段</label>
+          <div class="export-mode-tabs" id="exportModeTabs">
+            <button class="filter-chip active" type="button" data-export-mode="all">📋 全部時間</button>
+            <button class="filter-chip" type="button" data-export-mode="month">📅 指定月份</button>
+            <button class="filter-chip" type="button" data-export-mode="range">📆 自訂日期區間</button>
+            <button class="filter-chip" type="button" data-export-mode="filtered">🔎 目前畫面篩選結果</button>
+          </div>
+        </div>
+
+        <!-- 指定月份區塊 -->
+        <div id="exportMonthBox" class="form-group full export-subbox hidden">
+          <div class="popover-range-row">
+            <div class="popover-field">
+              <label for="exportYearSelect">年份</label>
+              <input id="exportYearSelect" class="form-control" type="number" min="2000" max="2100" step="1">
+            </div>
+            <div class="popover-field">
+              <label for="exportMonthSelect">月份</label>
+              <select id="exportMonthSelect" class="form-control">
+                <option value="01">1 月</option>
+                <option value="02">2 月</option>
+                <option value="03">3 月</option>
+                <option value="04">4 月</option>
+                <option value="05">5 月</option>
+                <option value="06">6 月</option>
+                <option value="07">7 月</option>
+                <option value="08">8 月</option>
+                <option value="09">9 月</option>
+                <option value="10">10 月</option>
+                <option value="11">11 月</option>
+                <option value="12">12 月</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 自訂日期區間區塊 -->
+        <div id="exportRangeBox" class="form-group full export-subbox hidden">
+          <div class="popover-chips" style="margin-bottom:10px;">
+            <button class="filter-chip" type="button" data-export-preset="today">今日</button>
+            <button class="filter-chip" type="button" data-export-preset="week">本週</button>
+            <button class="filter-chip" type="button" data-export-preset="month">本月</button>
+            <button class="filter-chip" type="button" data-export-preset="last30">近 30 天</button>
+            <button class="filter-chip" type="button" data-export-preset="year">今年</button>
+          </div>
+          <div class="popover-range-row">
+            <div class="popover-field">
+              <label for="exportDateFrom">開始日期</label>
+              <input id="exportDateFrom" class="form-control" type="date">
+            </div>
+            <div class="popover-field">
+              <label for="exportDateTo">結束日期</label>
+              <input id="exportDateTo" class="form-control" type="date">
+            </div>
+          </div>
+        </div>
+
+        <!-- 即時預覽 -->
+        <div class="form-group full">
+          <div id="exportPreviewBox" class="export-preview-box">
+            預計匯出：0 筆記錄（總計 NT$ 0）
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button id="confirmExportBtn" class="tool-btn primary-btn" type="button">📤 確認匯出</button>
+      <button class="tool-btn" data-close="exportModal" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- =======================================================
+     新增 / 編輯 消費記錄彈窗
 ======================================================= -->
 <div id="formModal" class="modal-backdrop">
   <div class="modal">
@@ -1281,7 +393,7 @@
       <div class="modal-body">
         <div class="form-grid">
           <div class="form-group">
-            <label class="form-label">消費金額（NTD）</label>
+            <label class="form-label" for="amountInput">消費金額（NTD）</label>
             <input id="amountInput" class="form-control" type="number" min="0" step="0.01" required placeholder="例如 120">
             <div class="quick-money">
               <button type="button" data-add-money="100">+100</button>
@@ -1290,7 +402,7 @@
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label">消費類別</label>
+            <label class="form-label" for="categoryInput">消費類別</label>
             <select id="categoryInput" class="form-control" required>
               <option value="餐飲">餐飲</option>
               <option value="交通">交通</option>
@@ -1304,15 +416,15 @@
             </select>
           </div>
           <div class="form-group full">
-            <label class="form-label">消費內容</label>
+            <label class="form-label" for="contentInput">消費內容</label>
             <input id="contentInput" class="form-control" type="text" maxlength="100" required placeholder="例如：午餐、捷運、生活用品">
           </div>
           <div class="form-group full">
-            <label class="form-label">消費時間</label>
+            <label class="form-label" for="timeInput">消費時間</label>
             <input id="timeInput" class="form-control" type="datetime-local" required>
           </div>
           <div class="form-group full">
-            <label class="form-label">消費地點</label>
+            <label class="form-label" for="locationInput">消費地點</label>
             <div class="location-row">
               <input id="locationInput" class="form-control" type="text" placeholder="例如：台北車站">
               <button id="mapBtn" class="tool-btn" type="button">🗺️ 地圖</button>
@@ -1320,8 +432,8 @@
           </div>
           <div class="form-group full">
             <label class="form-label" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-            <input type="checkbox" id="excludeFromTotal">
-         不計入消費總數（勾選後此筆支出不列入總金額統計）
+              <input type="checkbox" id="excludeFromTotal">
+              不計入消費總數（勾選後此筆支出不列入總金額統計）
             </label>
           </div>
         </div>
@@ -1329,14 +441,13 @@
       <div class="modal-footer">
         <button class="tool-btn primary-btn" type="submit">確定儲存</button>
         <button class="tool-btn" data-close="formModal" type="button">取消</button>
-
       </div>
     </form>
   </div>
 </div>
 
 <!-- =======================================================
-     詳細資訊 彈窗
+     消費詳細資訊彈窗
 ======================================================= -->
 <div id="detailModal" class="modal-backdrop">
   <div class="modal">
@@ -1362,7 +473,7 @@
 </div>
 
 <!-- =======================================================
-     地圖選擇器 Modal
+     地圖選點彈窗
 ======================================================= -->
 <div id="mapPickerModal" class="modal-backdrop">
   <div class="modal" style="max-width: 90vw; height: 90vh;">
@@ -1382,7 +493,7 @@
 </div>
 
 <!-- =======================================================
-     登入 彈窗
+     帳號登入彈窗
 ======================================================= -->
 <div id="loginModal" class="modal-backdrop">
   <div class="modal">
@@ -1391,1359 +502,17 @@
       <button class="tool-btn icon-btn" data-close="loginModal" type="button">✕</button>
     </div>
     <div class="modal-body">
-      <p style="color:var(--muted);margin-top:0">登入後，你的記帳資料會依照 Firebase UID 儲存在自己的資料區域。</p>
+      <p style="color:var(--muted);margin-top:0">登入後，你的記帳資料會依照 Firebase UID 儲存在自己的雲端資料區域，並支援跨裝置同步。</p>
       <button id="googleLoginBtn" class="tool-btn primary-btn" style="width:100%;min-height:48px" type="button">🔑 使用 Google 登入</button>
       <p style="font-size:.75rem;color:var(--muted);line-height:1.6">如果你尚未在 Firebase Console 啟用 Google Authentication，請先到 Firebase → Authentication → Sign-in method → Google 啟用。</p>
     </div>
   </div>
 </div>
 
-<!-- =======================================================
-     Toast
-======================================================= -->
+<!-- Toast 容器 -->
 <div id="toastContainer" class="toast-container"></div>
 
-<!-- =======================================================
-     JavaScript (模組)
-======================================================= -->
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-  import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, getDocs, writeBatch, getCountFromServer, getAggregateFromServer, sum, query, where, orderBy, limit, startAfter } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-  // Firebase 設定 (已修正)
-  const firebaseConfig = {
-    apiKey: "AIzaSyAYG2UObkOr-jnSI7ZfO4jsQb2ZSScOSoI",
-    authDomain: "accounting-system-b42ba.firebaseapp.com",
-    projectId: "accounting-system-b42ba",
-    storageBucket: "accounting-system-b42ba.firebasestorage.app",
-    messagingSenderId: "112901288885",
-    appId: "1:112901288885:web:350f90297018165d941ffc",
-    measurementId: "G-XSP0NTY9ED"
-  };
-
-  const firebaseApp = initializeApp(firebaseConfig);
-  const auth = getAuth(firebaseApp);
-  const db = getFirestore(firebaseApp);
-  const googleProvider = new GoogleAuthProvider();
-
-  // =========================================================
-  // 狀態與工具
-  // =========================================================
-  let currentUser = null;
-  let unsubscribeRecords = null;
-  let records = [];
-  let books = {};          // { '帳本名': [記錄陣列], ... }
-  let currentBook = '預設'; // 當前帳本名稱
-  let currentPeriod = "all";
-  let currentCategory = "all";
-  let currentSearch = "";
-  let sortField = "time";
-  let sortDirection = -1;
-  let editingId = null;
-  let selectedRecordId = null;
-  let expenseChart = null;
-  // ===== 分頁設定 =====
-  const PAGE_SIZE = 100;
-  let pages = [];                 // 快取的頁面資料
-  let currentPageIndex = 0;       
-  let totalRecords = 0;           // 總筆數
-  let totalAmount = 0;            // 歷史總金額
-  let isLoading = false;
-  // 檢視模式
-  let currentView = "all";     // "all" | "month"
-  let selectedMonth = "";      // "2026-09"
-  let chartTotals = {};        // 圓餅圖統計（不受分頁影響）
-
-
-  const STORAGE_KEY = "accountingRecords";
-
-  const $ = s => document.querySelector(s);
-  const $$ = s => [...document.querySelectorAll(s)];
-
-  function showToast(msg) {
-    const c = $("#toastContainer");
-    const t = document.createElement("div");
-    t.className = "toast";
-    t.textContent = msg;
-    c.appendChild(t);
-    setTimeout(() => t.remove(), 2100);
-  }
-
-  function escapeHTML(v) { return String(v ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;"); }
-  function formatMoney(v) { return Number(v || 0).toLocaleString("zh-TW", { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
-  function formatDate(v) { if (!v) return "-"; const d = new Date(v); if (isNaN(d.getTime())) return v; return d.toLocaleString("zh-TW", { year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" }); }
-  function localDateTimeValue(d = new Date()) { const p = n => String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
-
-
-  // 多帳本
-  function saveLocal() {
-    const data = { books, currentBook };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  }
-
-  // 多帳本
-  function loadLocal() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const data = JSON.parse(raw);
-        books = data.books || { '預設': [] };
-        currentBook = data.currentBook || '預設';
-      } else {
-        books = { '預設': [] };
-        currentBook = '預設';
-      }
-      // 確保 currentBook 存在
-      if (!books[currentBook]) {
-        const keys = Object.keys(books);
-        currentBook = keys.length ? keys[0] : '預設';
-        if (!books[currentBook]) books[currentBook] = [];
-      }
-      records = books[currentBook] || [];
-    } catch(e) {
-      books = { '預設': [] };
-      currentBook = '預設';
-      records = [];
-    }
-  }
-
-
-  function userRecordsCollection(bookName = currentBook) {
-    if (!currentUser) return null;
-    return collection(db, "users", currentUser.uid, "books", bookName, "records");
-  }
-
-//多帳本功能
-
-
-/*
-  function startFirebaseSync() {
-    if (!currentUser) return;
-    if (unsubscribeRecords) unsubscribeRecords();
-    const ref = userRecordsCollection();
-    unsubscribeRecords = onSnapshot(ref, snap => {
-      records = snap.docs.map(d => ({ ...d.data(), firebaseId: d.id }));
-      records.sort((a,b) => Number(a.id) - Number(b.id));
-      saveLocal();
-      render();
-    }, err => {
-      console.error(err);
-      showToast("Firebase 同步失敗，使用本機資料");
-      loadLocal();
-      render();
-    });
-  }
-*/
-    //加入了多帳本功能
-  async function firebaseAdd(record, bookName = currentBook) {
-    if (!currentUser) return false;
-    try {
-      await addDoc(userRecordsCollection(bookName), record);
-      return true;
-    } catch(e) { console.error(e); showToast("Firebase 儲存失敗"); return false; }
-  }
-
-  async function firebaseUpdate(record, bookName = currentBook) {
-    if (!currentUser || !record.firebaseId) return false;
-    try {
-      const ref = doc(db, "users", currentUser.uid, "books", bookName, "records", record.firebaseId);
-      // ✅ 複製一份，移除 firebaseId，避免寫入文件
-      const { firebaseId, ...dataToUpdate } = record;
-      await setDoc(ref, dataToUpdate);
-      return true;
-    } catch(e) { console.error(e); showToast("Firebase 更新失敗"); return false; }
-  }
-
-  // 刪除帳本（同步刪除 Firebase）
-  async function deleteBook(name) {
-    if (Object.keys(books).length <= 1) {
-      showToast('至少保留一個帳本');
-      return;
-    }
-    if (!confirm(`確定要刪除「${name}」帳本及其所有記錄嗎？`)) return;
-
-    // 若已登入，先從 Firebase 刪除
-    if (currentUser) {
-      try {
-        // 1. 刪除該帳本下的所有記錄（子集合）
-        const recordsRef = collection(db, "users", currentUser.uid, "books", name, "records");
-        const snapshot = await getDocs(recordsRef);
-        const batch = writeBatch(db);
-        snapshot.forEach(docSnap => {
-          batch.delete(docSnap.ref);
-        });
-        await batch.commit();
-        
-        // 2. 刪除該帳本的佔位文件
-        const bookDocRef = doc(db, "users", currentUser.uid, "books", name);
-        await deleteDoc(bookDocRef);
-        
-        showToast(`🗑️ Firebase 中的「${name}」帳本已刪除`);
-      } catch (error) {
-        console.error('刪除 Firebase 帳本失敗', error);
-        showToast('⚠️ Firebase 刪除失敗，但本地已刪除');
-        // 即使 Firebase 失敗，仍繼續本地刪除
-      }
-    }
-
-    // 本地刪除
-    delete books[name];
-    if (currentBook === name) {
-      const keys = Object.keys(books);
-      currentBook = keys[0];
-    }
-    records = books[currentBook] || [];
-    saveLocal();
-    renderBookBar();
-    resetPagination();
-    showToast(`🗑️ 已刪除「${name}」帳本`);
-  }
-
-  /* 原本的單帳本
-  async function firebaseAdd(record) {
-    if (!currentUser) return false;
-    try {
-      await addDoc(userRecordsCollection(), record);
-      return true;
-    } catch(e) { console.error(e); showToast("Firebase 儲存失敗"); return false; }
-  }
-  async function firebaseUpdate(record) {
-    if (!currentUser || !record.firebaseId) return false;
-    try {
-      await setDoc(doc(db, "users", currentUser.uid, "records", record.firebaseId), record);
-      return true;
-    } catch(e) { console.error(e); showToast("Firebase 更新失敗"); return false; }
-  }
-  async function firebaseDelete(record) {
-    if (!currentUser || !record.firebaseId) return false;
-    try {
-      await deleteDoc(doc(db, "users", currentUser.uid, "records", record.firebaseId));
-      return true;
-    } catch(e) { console.error(e); showToast("Firebase 刪除失敗"); return false; }
-  }
-  */
-
-  // 登入時同步 Firebase 上的所有帳本名稱
-  async function syncBooksFromFirebase() {
-    if (!currentUser) return;
-
-    try {
-      // 查詢 users/{uid}/books 下的所有文件（每個文件代表一個帳本）
-      const booksRef = collection(db, "users", currentUser.uid, "books");
-      const snapshot = await getDocs(booksRef);
-
-      let fetchedBooks = {};
-
-      if (snapshot.empty) {
-        // 若 Firebase 完全沒有帳本，建立一個「預設」帳本並上傳
-        const defaultBook = "預設";
-        fetchedBooks = { [defaultBook]: [] };
-        // 在 Firebase 建立該帳本的佔位文件（讓它存在）
-        await setDoc(doc(db, "users", currentUser.uid, "books", defaultBook), { name: defaultBook });
-        showToast("📒 已建立預設帳本");
-      } else {
-        // 將查到的每個帳本名稱加入 fetchedBooks
-        snapshot.forEach(docSnap => {
-          const bookName = docSnap.id;
-          fetchedBooks[bookName] = []; // 先設為空陣列，等待後續訂閱記錄
-        });
-      }
-
-      // 🔥 關鍵：用 Firebase 的帳本列表完全覆蓋本地 books
-      books = fetchedBooks;
-
-      // 設定當前帳本（若原 currentBook 不存在，則取第一個）
-      if (!books[currentBook]) {
-        const keys = Object.keys(books);
-        currentBook = keys.length ? keys[0] : "預設";
-      }
-
-      // 儲存到本地（讓下次離線也能看到）
-      saveLocal();
-
-      // 重新渲染帳本欄
-      renderBookBar();
-      // 重新渲染主內容（確保記錄清單也更新）
-      render();
-
-      // 重新訂閱當前帳本的記錄
-      if (unsubscribeRecords) unsubscribeRecords();
-      resetPagination();
-
-      showToast(`📚 已同步 ${Object.keys(books).length} 個帳本`);
-    } catch (error) {
-      console.error("同步帳本列表失敗", error);
-      showToast("⚠️ 帳本同步失敗，使用本機資料");
-      if (Object.keys(books).length === 0) {
-        books = { '預設': [] };
-        currentBook = '預設';
-        saveLocal();
-      }
-      renderBookBar();
-      resetPagination(); 
-    }
-  }
-
-
-  // 定義定位函數
-  function locateUser() {
-    if (!mapInstance) {
-      showToast('地圖尚未載入');
-      return;
-    }
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          mapInstance.setView([lat, lng], 15);
-          if (marker) mapInstance.removeLayer(marker);
-          marker = L.marker([lat, lng]).addTo(mapInstance);
-          selectedLatLng = { lat, lng };
-          try {
-            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
-            const data = await response.json();
-            selectedAddress = data.display_name || `${lat}, ${lng}`;
-          } catch(e) {
-            selectedAddress = `${lat}, ${lng}`;
-          }
-          showToast('📍 已定位到您的位置');
-        },
-        (err) => {
-          showToast('無法獲取位置，請手動點擊地圖選取');
-          console.error(err);
-        },
-        { enableHighAccuracy: true }
-      );
-    } else {
-      showToast('您的瀏覽器不支援定位功能');
-    }
-  }
-
-
-  // 過濾與排序
-  function isToday(d) { const n = new Date(); return d.getFullYear()===n.getFullYear() && d.getMonth()===n.getMonth() && d.getDate()===n.getDate(); }
-  function isThisWeek(d) {
-    const n = new Date();
-    const start = new Date(n);
-    const day = start.getDay();
-    const diff = day===0 ? 6 : day-1;
-    start.setDate(start.getDate() - diff);
-    start.setHours(0,0,0,0);
-    return d >= start;
-  }
-  function isThisMonth(d) { const n = new Date(); return d.getFullYear()===n.getFullYear() && d.getMonth()===n.getMonth(); }
-
-
-  // =========================================================
-  // 渲染
-  // =========================================================
-  // ---------- 核心分頁引擎 ----------
-  function buildBaseQuery(bookName = currentBook) {
-    if (!currentUser) return null;
-    let q = collection(db, "users", currentUser.uid, "books", bookName, "records");
-    const conditions = [];
-    // 日期篩選
-    // 🔥 檢視模式：月份模式優先
-    if (currentView === "month" && selectedMonth) {
-      const [y, m] = selectedMonth.split("-").map(Number);
-      const startDate = new Date(y, m - 1, 1);
-      const endDate = new Date(y, m, 1);
-      conditions.push(where("time", ">=", startDate.toISOString()));
-      conditions.push(where("time", "<", endDate.toISOString()));
-    }
-    // 日期快速篩選（僅在「所有記錄」模式下生效）
-    else if (currentPeriod !== "all") {
-      const now = new Date();
-      let startDate, endDate;
-      if (currentPeriod === "today") {
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      } else if (currentPeriod === "week") {
-        const day = now.getDay();
-        const diff = day === 0 ? 6 : day - 1;
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diff);
-        endDate = new Date(startDate); endDate.setDate(endDate.getDate() + 7);
-      } else if (currentPeriod === "month") {
-        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-        endDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-      }
-      if (startDate && endDate) {
-        conditions.push(where("time", ">=", startDate.toISOString()));
-        conditions.push(where("time", "<", endDate.toISOString()));
-      }
-    }
-    if (currentCategory !== "all") conditions.push(where("category", "==", currentCategory));
-    let orderField = sortField === "amount" ? "amount" : sortField === "content" ? "content" : "time";
-    conditions.push(orderBy(orderField, sortDirection === 1 ? "asc" : "desc"));
-    let qRef = q;
-    conditions.forEach(cond => { qRef = query(qRef, cond); });
-    return qRef;
-  }
-
-  // 純篩選查詢（給聚合查詢用，不含 orderBy）
-  function buildFilterQuery(bookName = currentBook) {
-    if (!currentUser) return null;
-    let q = collection(db, "users", currentUser.uid, "books", bookName, "records");
-    const conditions = [];
-
-    // 日期篩選（邏輯與 buildBaseQuery 一致）
-    if (currentView === "month" && selectedMonth) {
-      const [y, m] = selectedMonth.split("-").map(Number);
-      const startDate = new Date(y, m - 1, 1);
-      const endDate = new Date(y, m, 1);
-      conditions.push(where("time", ">=", startDate.toISOString()));
-      conditions.push(where("time", "<", endDate.toISOString()));
-    } else if (currentPeriod !== "all") {
-      const now = new Date();
-      let startDate, endDate;
-      if (currentPeriod === "today") {
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      } else if (currentPeriod === "week") {
-        const day = now.getDay();
-        const diff = day === 0 ? 6 : day - 1;
-        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diff);
-        endDate = new Date(startDate); endDate.setDate(endDate.getDate() + 7);
-      } else if (currentPeriod === "month") {
-        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-        endDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-      }
-      if (startDate && endDate) {
-        conditions.push(where("time", ">=", startDate.toISOString()));
-        conditions.push(where("time", "<", endDate.toISOString()));
-      }
-    }
-    if (currentCategory !== "all") conditions.push(where("category", "==", currentCategory));
-
-    let qRef = q;
-    conditions.forEach(cond => { qRef = query(qRef, cond); });
-    return qRef;
-  }
-
-  async function loadPage(pageIndex, needStats = false) {
-    if (isLoading || pageIndex < 0) return;
-    if (pages[pageIndex]) { currentPageIndex = pageIndex; render(); return; }
-    if (!currentUser) return;
-    isLoading = true;
-
-    document.getElementById("recordList").innerHTML = '<div class="empty">⏳ 數據加載中...</div>';
-
-    if (needStats) {
-      const tc = document.getElementById("totalCount");
-      const ta = document.getElementById("totalAmount");
-      const pa = document.getElementById("pageAmount");
-      tc.textContent = "讀取中";
-      tc.classList.add("loading-pulse");
-      ta.textContent = "讀取中";
-      ta.classList.add("loading-pulse");
-      pa.textContent = "本頁金額：讀取中...";
-    }
-
-    try {
-      const baseQuery = buildBaseQuery();
-      if (!baseQuery) { isLoading = false; return; }
-      let q = query(baseQuery, limit(PAGE_SIZE));
-      if (pageIndex > 0) {
-        const prev = pages[pageIndex - 1];
-        if (!prev?.lastDoc) { currentPageIndex = 0; return loadPage(0, needStats); }
-        q = query(q, startAfter(prev.lastDoc));
-      }
-      const snap = await getDocs(q);
-      const data = snap.docs.map(d => ({ ...d.data(), firebaseId: d.id }));
-      pages[pageIndex] = { data, firstDoc: snap.docs[0] || null, lastDoc: snap.docs[snap.docs.length - 1] || null };
-      currentPageIndex = pageIndex;
-
-      if (needStats) {
-        const filterQuery = buildFilterQuery();
-        if (filterQuery) {
-          const allSnap = await getDocs(filterQuery);
-          let sumAmt = 0;
-          let cnt = 0;
-          const totals = {};
-          allSnap.forEach(d => {
-            const r = d.data();
-            cnt++;
-            if (!r.excludeFromTotal) {
-              const amt = Number(r.amount) || 0;
-              sumAmt += amt;
-              const cat = r.category || "其他";
-              totals[cat] = (totals[cat] || 0) + amt;
-            }
-          });
-          totalRecords = cnt;
-          totalAmount = sumAmt;
-          chartTotals = totals;
-        } else {
-          totalRecords = 0;
-          totalAmount = 0;
-          chartTotals = {};
-        }
-      }
-
-      document.getElementById("totalCount")?.classList.remove("loading-pulse");
-      document.getElementById("totalAmount")?.classList.remove("loading-pulse");
-
-      render();
-    } catch (e) {
-      console.error(e);
-      showToast("載入失敗");
-    } finally {
-      isLoading = false;
-    }
-  }
-
-  function resetPagination() {
-    pages = [];
-    currentPageIndex = 0;
-    totalRecords = 0;
-    totalAmount = 0;
-    chartTotals = {};
-    loadPage(0, true);
-  }
-
-  // 取代舊的 getFilteredRecords
-  function getFilteredRecords() {
-    let data = pages[currentPageIndex]?.data || [];
-    if (currentSearch.trim()) {
-      const kw = currentSearch.trim().toLowerCase();
-      data = data.filter(r => (r.content || "").toLowerCase().includes(kw) || (r.location || "").toLowerCase().includes(kw));
-    }
-    return data;
-  }
-
-  // 取代舊的 render
-  function render() {
-    const data = getFilteredRecords();
-    // 本頁統計
-    $("#totalCount").textContent = totalRecords.toLocaleString("zh-TW");
-    const pageTotal = data.filter(r => !r.excludeFromTotal).reduce((s, r) => s + (Number(r.amount) || 0), 0);
-    $("#totalAmount").textContent = "NT$ " + formatMoney(totalAmount); // 歷史金額
-    renderRecords(data);
-    renderChart();
-    
-    // 分頁按鈕
-    const totalPages = Math.ceil(totalRecords / PAGE_SIZE) || 1;
-    const container = document.getElementById("paginationContainer");
-    if (container) {
-      container.innerHTML = `
-        <div style="display:flex; justify-content:center; gap:10px; margin-top:16px; align-items:center; flex-wrap:wrap;">
-          <button class="tool-btn" id="prevPageBtn" ${currentPageIndex <= 0 ? 'disabled' : ''}> 上一頁</button>
-          <span>第 ${currentPageIndex+1} / ${totalPages} 頁（共 ${totalRecords} 筆）</span>
-          <button class="tool-btn" id="nextPageBtn" ${currentPageIndex+1 >= totalPages ? 'disabled' : ''}>下一頁 </button>
-        </div>
-      `;
-      document.getElementById("prevPageBtn")?.addEventListener("click", () => loadPage(currentPageIndex-1));
-      document.getElementById("nextPageBtn")?.addEventListener("click", () => loadPage(currentPageIndex+1));
-    }
-    // 標題旁本頁金額
-    document.getElementById("pageAmount").textContent = `本頁金額：NT$ ${formatMoney(pageTotal)}`;
-    document.getElementById("recordCount").textContent = data.length ? `顯示 ${data.length} 筆` : '';
-  }
-
-  // 渲染帳本欄
-  function renderBookBar() {
-    const list = document.getElementById('bookList');
-    const bookNames = Object.keys(books);
-    if (bookNames.length === 0) {
-      books['預設'] = [];
-      currentBook = '預設';
-      saveLocal();
-      renderBookBar();
-      return;
-    }
-    if (!books[currentBook]) {
-      currentBook = bookNames[0];
-    }
-    list.innerHTML = bookNames.map(name => {
-      const isActive = name === currentBook;
-      const deleteBtn = bookNames.length > 1 ? `<button class="delete-book" data-book="${name}">✕</button>` : '';
-      return `<button class="book-item ${isActive ? 'active' : ''}" data-book="${name}">${name} ${deleteBtn}</button>`;
-    }).join('');
-
-    list.querySelectorAll('.book-item').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        if (e.target.closest('.delete-book')) return;
-        const name = btn.dataset.book;
-        switchBook(name);
-      });
-      const del = btn.querySelector('.delete-book');
-      if (del) {
-        del.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const name = del.dataset.book;
-          deleteBook(name);
-        });
-      }
-    });
-  }
-
-//新增帳本
-  document.getElementById('addBookBtn').addEventListener('click', () => {
-    const name = prompt('請輸入新帳本名稱：');
-    if (name !== null) addBook(name);
-  });
-
-  // 切換帳本
-  function switchBook(name) {
-    if (name === currentBook) return;
-    if (!books[name]) return;
-    currentBook = name;
-    records = books[name];
-    saveLocal();
-    renderBookBar();
-    resetPagination();  // 只需一次
-  }
-
-  // 新增帳本
-  function addBook(name) {
-    name = name.trim();
-    if (!name) { showToast('請輸入帳本名稱'); return false; }
-    if (books[name]) { showToast('帳本名稱已存在'); return false; }
-
-    // 建立本地帳本
-    books[name] = [];
-    currentBook = name;
-    records = books[name];
-    saveLocal();
-
-    // 🔥 若已登入，在 Firebase 建立該帳本的佔位文件
-    if (currentUser) {
-      setDoc(doc(db, "users", currentUser.uid, "books", name), { name: name })
-        .then(() => console.log(`帳本「${name}」已建立於 Firebase`))
-        .catch(err => console.error("建立 Firebase 帳本失敗", err));
-    }
-
-    renderBookBar();
-    resetPagination();
-    showToast(`✅ 已建立「${name}」帳本`);
-    return true;
-  }
-
-  async function firebaseDelete(record, bookName = currentBook) {
-    if (!currentUser || !record.firebaseId) return false;
-    try {
-      const ref = doc(db, "users", currentUser.uid, "books", bookName, "records", record.firebaseId);
-      await deleteDoc(ref);
-      return true;
-    } catch(e) { 
-      console.error(e); 
-      showToast("Firebase 刪除失敗"); 
-      return false; 
-    }
-  }
-
-
-  function renderRecords(data) {
-    const list = $("#recordList");
-    if (!data.length) {
-      list.innerHTML = `<div class="empty"><div class="empty-icon">🧾</div><div>目前沒有符合條件的消費記錄</div></div>`;
-      return;
-    }
-    list.innerHTML = data.map(record => {
-      const cat = record.category || "其他";
-      const excludeBadge = record.excludeFromTotal 
-      ? `<span class="exclude-badge">🚫 不計總和</span>` 
-      : '';
-      const fid = record.firebaseId || "";
-      return `
-        <div class="record-row" data-fid="${escapeHTML(fid)}">
-          <div><span class="category-badge cat-${escapeHTML(cat)}">${escapeHTML(cat)}</span></div>
-          <div class="content">${escapeHTML(record.content)} ${excludeBadge}</div>
-          <div class="amount">NT$ ${formatMoney(record.amount)}</div>
-          <div class="row-actions">
-            <button class="row-action edit-row" data-fid="${escapeHTML(fid)}" title="編輯" type="button">✏️</button>
-            <button class="row-action delete-row" data-fid="${escapeHTML(fid)}" title="刪除" type="button">🗑️</button>
-          </div>
-          <div class="date" style="display:none">${escapeHTML(formatDate(record.time))}</div>
-        </div>
-      `;
-    }).join("");
-
-    $$(".record-row").forEach(row => {
-      const fid = row.dataset.fid;
-      const record = data.find(r => r.firebaseId === fid);
-      if (!record) return;
-      const dateEl = row.querySelector(".date");
-      if (dateEl) dateEl.style.display = "block";
-      row.addEventListener("click", e => {
-        if (e.target.closest(".row-action")) return;
-        openDetail(record);
-      });
-    });
-    $$(".edit-row").forEach(btn => {
-      btn.addEventListener("click", e => {
-        e.stopPropagation();
-        const fid = btn.dataset.fid;
-        const record = data.find(r => r.firebaseId === fid);
-        if (record) openEdit(record);
-      });
-    });
-    $$(".delete-row").forEach(btn => {
-      btn.addEventListener("click", async e => {
-        e.stopPropagation();
-        const fid = btn.dataset.fid;
-        const record = data.find(r => r.firebaseId === fid);
-        if (record) await deleteRecord(record);
-      });
-    });
-  }  // ✅ 補上這個閉合大括號
-
-
-  function renderChart() {   // ✅ 不接收參數
-    const canvas = $("#expenseChart");
-    const empty = $("#noChart");
-
-    // 使用全域 chartTotals（已包含所有頁面的資料）
-    const labels = Object.keys(chartTotals);
-    const values = Object.values(chartTotals);
-
-    // 清除舊圖表
-    if (expenseChart) {
-      expenseChart.destroy();
-      expenseChart = null;
-    }
-
-    // 無資料時顯示提示
-    if (!labels.length) {
-      canvas.style.display = "none";
-      empty.style.display = "grid";
-      return;
-    }
-    canvas.style.display = "block";
-    empty.style.display = "none";
-
-    // 顏色映射（與清單標籤一致）
-    const categoryColors = {
-      '餐飲': '#ffe1c7',
-      '交通': '#dceaff',
-      '購物': '#f6d9ec',
-      '娛樂': '#e5ddff',
-      '房租': '#d9efe0',
-      '醫療': '#d8eeee',
-      '生活費': '#f7e0b0',   // 與 CSS 一致
-      '學費': '#d4c4f0',     // 與 CSS 一致
-      '其他': '#e7e4df'
-    };
-    const backgroundColors = labels.map(label => categoryColors[label] || '#cccccc');
-
-    // 建立圖表
-    expenseChart = new Chart(canvas, {
-      type: "pie",
-      data: {
-        labels,
-        datasets: [{
-          data: values,
-          backgroundColor: backgroundColors,
-          borderWidth: 2,
-          borderColor: getComputedStyle(document.body).getPropertyValue("--surface")
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            position: "right",
-            labels: {
-              color: getComputedStyle(document.body).getPropertyValue("--text"),
-              boxWidth: 13,
-              padding: 12
-            }
-          },
-          tooltip: {
-            callbacks: {
-              label(ctx) {
-                // 此處的 total 是過濾後的總和（values 的總和）
-                const total = values.reduce((a, b) => a + b, 0);
-                const percent = total ? ((ctx.raw / total) * 100).toFixed(1) : 0;
-                return ` ${ctx.label}：${formatMoney(ctx.raw)} NTD (${percent}%)`;
-              }
-            }
-          }
-        }
-      }
-    });
-  }
-
-  // =========================================================
-  // 模態框
-  // =========================================================
-  function openModal(id) { $("#"+id).classList.add("show"); }
-  function closeModal(id) { $("#"+id).classList.remove("show"); }
-  function closeAllModals() { $$(".modal-backdrop").forEach(m => m.classList.remove("show")); }
-
-  // =========================================================
-  // CRUD 操作
-  // =========================================================
-  function openAdd() {
-    editingId = null;
-    $("#formTitle").textContent = "➕ 新增消費記錄";
-    $("#recordForm").reset();
-    $("#categoryInput").value = "餐飲";
-    $("#timeInput").value = localDateTimeValue();
-    openModal("formModal");
-    setTimeout(() => $("#amountInput").focus(), 100);
-  }
-
-  let mapInstance = null;
-  let marker = null;
-  let selectedAddress = '';
-  let selectedLatLng = null;
-
-  function openMapPicker() {
-    // 顯示地圖 Modal
-    document.getElementById('mapPickerModal').classList.add('show');
-    
-    // 延遲初始化地圖，確保容器已渲染
-    setTimeout(() => {
-      if (!mapInstance) {
-        // 初始化地圖（預設中心為台北）
-        mapInstance = L.map('mapContainer').setView([25.0330, 121.5654], 13);
-        
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(mapInstance);
-
-        // 點擊地圖事件
-        mapInstance.on('click', async (e) => {
-          const lat = e.latlng.lat;
-          const lng = e.latlng.lng;
-          selectedLatLng = { lat, lng };
-          
-          // 移除舊標記
-          if (marker) {
-            mapInstance.removeLayer(marker);
-          }
-          // 新增標記
-          marker = L.marker([lat, lng]).addTo(mapInstance);
-          
-          // 反向地理編碼取得地址
-          try {
-            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
-            const data = await response.json();
-            if (data && data.display_name) {
-              selectedAddress = data.display_name;
-              // 可選：在頁面某處顯示地址預覽
-              // 例如在 mapPickerModal 的 footer 或 body 顯示
-            } else {
-              selectedAddress = `${lat}, ${lng}`;
-            }
-          } catch(error) {
-            console.error('反向地理編碼失敗', error);
-            selectedAddress = `${lat}, ${lng}`;
-          }
-          // 可以在此處即時更新一個預覽標籤（可選）
-        });
-        // 綁定定位按鈕
-        const locateBtn = document.getElementById('locateMeBtn');
-        locateBtn.onclick = function() {
-          if (!mapInstance) {
-            showToast('地圖尚未載入，請稍後');
-            return;
-          }
-          if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-              async (pos) => {
-                const lat = pos.coords.latitude;
-                const lng = pos.coords.longitude;
-                mapInstance.setView([lat, lng], 15);
-                if (marker) mapInstance.removeLayer(marker);
-                marker = L.marker([lat, lng]).addTo(mapInstance);
-                selectedLatLng = { lat, lng };
-                try {
-                  const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
-                  const data = await response.json();
-                  selectedAddress = data.display_name || `${lat}, ${lng}`;
-                  showToast('📍 已定位到您的位置');
-                } catch(e) {
-                  selectedAddress = `${lat}, ${lng}`;
-                  showToast('📍 定位成功，但無法取得地址');
-                }
-              },
-              (err) => {
-                showToast('無法獲取位置，請手動點擊地圖選取');
-                console.error(err);
-              },
-              { enableHighAccuracy: true }
-            );
-          } else {
-            showToast('您的瀏覽器不支援定位功能');
-          }
-        };
-      } else {
-        // 如果已初始化，調整大小（確保正確顯示）
-        mapInstance.invalidateSize();
-      }
-    }, 200);
-  }
-
-  // 確認選取按鈕
-  document.getElementById('mapPickerConfirmBtn').addEventListener('click', function() {
-    if (selectedAddress) {
-      document.getElementById('locationInput').value = selectedAddress;
-    } else {
-      showToast('請先點擊地圖選取位置');
-      return;
-    }
-    // 關閉地圖 Modal
-    document.getElementById('mapPickerModal').classList.remove('show');
-    // 可選：清除選擇狀態
-    selectedAddress = '';
-    selectedLatLng = null;
-    if (marker) {
-      mapInstance.removeLayer(marker);
-      marker = null;
-    }
-  });
-
-  // 關閉地圖 Modal 時（可選）清除選取狀態
-  document.querySelector('#mapPickerModal [data-close="mapPickerModal"]').addEventListener('click', () => {
-    // 清除選取狀態
-    selectedAddress = '';
-    selectedLatLng = null;
-    if (marker) {
-      mapInstance.removeLayer(marker);
-      marker = null;
-    }
-  });
-
-  function openEdit(record) {
-    editingId = record.firebaseId;
-    $("#formTitle").textContent = "✏️ 編輯消費記錄";
-    $("#amountInput").value = record.amount;
-    $("#contentInput").value = record.content || "";
-    $("#categoryInput").value = record.category || "其他";
-    $("#timeInput").value = localDateTimeValue(new Date(record.time));
-    $("#locationInput").value = record.location || "";
-    $("#excludeFromTotal").checked = record.excludeFromTotal || false;
-    closeModal("detailModal");
-    openModal("formModal");
-  }
-
-  function openDetail(record) {
-    selectedRecordId = record.firebaseId;  // ✅ 改用 firebaseId
-    $("#detailAmount").textContent = "NT$ " + formatMoney(record.amount);
-    
-    $("#detailContent").textContent = record.content || "-";
-    $("#detailCategory").innerHTML = `<span class="category-badge cat-${escapeHTML(record.category || "其他")}">${escapeHTML(record.category || "其他")}</span>`;
-    $("#detailTime").textContent = formatDate(record.time);
-    $("#detailLocation").textContent = record.location || "未填寫";
-    openModal("detailModal");
-  }
-
-  async function deleteRecord(record) {
-    if (!confirm(`確認刪除？\n\n「${record.content}」\nNT$ ${formatMoney(record.amount)}`)) return;
-    if (currentUser && record.firebaseId) await firebaseDelete(record);
-    closeModal("detailModal");
-    resetPagination();  // ✅ 重新載入
-    showToast("🗑️ 已刪除記錄");
-  }
-
-  // =========================================================
-  // 匯出、匯入、登入 功能封裝 (供手機與桌面共用)
-  // =========================================================
-  function exportData() {
-    const currentData = pages[currentPageIndex]?.data || [];
-    if (!currentData.length) { showToast("目前沒有資料可以匯出"); return; }
-    const headers = ["消費內容","消費金額","消費時間","消費地點","消費類別"];
-    const rows = currentData.map(r => [r.content, r.amount, formatDate(r.time), r.location || "", r.category || "其他"]);
-    const csv = [headers, ...rows].map(row => row.map(v => `"${String(v ?? "").replaceAll('"','""')}"`).join(",")).join("\r\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `我的記帳本_${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    showToast("📤 CSV 匯出成功（僅當前頁）");
-  }
-
-  function importData() {
-    $("#fileInput").click();
-  }
-
-  function handleLogin() {
-    if (currentUser) {
-      if (confirm("確定要登出嗎？")) signOut(auth);
-    } else {
-      openModal("loginModal");
-    }
-  }
-
-  // =========================================================
-  // 事件綁定
-  // =========================================================
-  // 表單提交
-  $("#recordForm").addEventListener("submit", async e => {
-    e.preventDefault();
-    const amount = Number($("#amountInput").value);
-    const content = $("#contentInput").value.trim();
-    const time = $("#timeInput").value;
-    const location = $("#locationInput").value.trim();
-    const category = $("#categoryInput").value;
-    if (!Number.isFinite(amount) || amount < 0) { showToast("請輸入正確的金額"); return; }
-    if (!content) { showToast("請輸入消費內容"); return; }
-    if (!time) { showToast("請選擇消費時間"); return; }
-
-    if (editingId === null) {
-      const record = {
-        amount: Number(amount.toFixed(2)),
-        content,
-        time: new Date(time).toISOString(),
-        location,
-        category,
-        excludeFromTotal: $("#excludeFromTotal").checked,
-        createdAt: new Date().toISOString()
-      };
-
-      if (currentUser) await firebaseAdd(record);
-      showToast("✅ 新增成功");
-    } else {
-      const currentData = pages[currentPageIndex]?.data || [];
-      const oldRecord = currentData.find(r => r.firebaseId === editingId);
-      if (!oldRecord) { showToast("找不到記錄"); return; }
-      const updated = { ...oldRecord, amount: Number(amount.toFixed(2)), content, time: new Date(time).toISOString(), location, category, excludeFromTotal: $("#excludeFromTotal").checked, updatedAt: new Date().toISOString() };
-      if (currentUser) await firebaseUpdate(updated);
-      showToast("✅ 修改成功");
-    }
-    closeModal("formModal");
-    resetPagination();
-  });  // ✅ 補上這個閉合
-
-  // 快捷金額
-  $$("[data-add-money]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const add = Number(btn.dataset.addMoney);
-      const input = $("#amountInput");
-      const current = Number(input.value) || 0;
-      input.value = (current + add).toFixed(2).replace(/\.00$/,"");
-      input.focus();
-    });
-  });
-
-  // 地圖
-  $("#mapBtn").addEventListener("click", () => {
-    // 打開地圖選擇器，並初始化地圖
-    openMapPicker();
-  });
-
-  // 新增
-  $("#addBtn").addEventListener("click", openAdd);
-
-  // 關閉模態
-  $$("[data-close]").forEach(btn => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
-  $$(".modal-backdrop").forEach(backdrop => backdrop.addEventListener("click", e => { if (e.target === backdrop) backdrop.classList.remove("show"); }));
-  document.addEventListener("keydown", e => { if (e.key === "Escape") closeAllModals(); });
-
-  // 搜尋 (桌面與手機第二行共用一個 input)
-  $("#searchInput").addEventListener("input", e => {
-    currentSearch = e.target.value;
-    render();
-  });
-
-  // 手機搜尋展開按鈕 (但現在常駐，保留無害)
-  const searchToggle = $("#searchToggle");
-  const searchInput = $("#searchInput");
-  // 若手機有 toggle 按鈕但我們已隱藏，可忽略
-
-  // 日期篩選
-  $$("[data-period]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      currentPeriod = btn.dataset.period;
-      $$("[data-period]").forEach(b => b.classList.toggle("active", b === btn));
-      resetPagination();
-    });
-  });
-
-  // 類別篩選
-  const categoryFilterBtn = $("#categoryFilterBtn");
-  const categoryMenu = $("#categoryMenu");
-  categoryFilterBtn.addEventListener("click", e => {
-    e.stopPropagation();
-    categoryMenu.classList.toggle("show");
-    categoryFilterBtn.classList.toggle("active");
-  });
-  categoryMenu.addEventListener("click", e => {
-    const opt = e.target.closest(".category-option");
-    if (!opt) return;
-    currentCategory = opt.dataset.category;
-    $$(".category-option").forEach(o => o.classList.toggle("active", o === opt));
-    categoryMenu.classList.remove("show");
-    categoryFilterBtn.classList.toggle("active", currentCategory !== "all");
-    resetPagination();
-    const label = document.getElementById("selectedCategoryLabel");
-    if (opt.dataset.category === "all") {
-      label.textContent = "全部";
-    } else {
-      label.textContent = opt.dataset.category;
-    }
-  });
-  document.addEventListener("click", e => {
-    const isOutside = !e.target.closest(".category-filter-wrap") && !e.target.closest("#categoryFilterBtn");
-    if (isOutside) {
-      categoryMenu.classList.remove("show");
-      // 同步更新按鈕的 active 狀態（根據當前類別是否為「全部」）
-      categoryFilterBtn.classList.toggle("active", currentCategory !== "all");
-    }
-  });
-
-  // 排序
-  $$(".sort-button").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const field = btn.dataset.sort;
-      if (sortField === field) sortDirection *= -1;
-      else { sortField = field; sortDirection = 1; }
-      $$(".sort-button").forEach(b => {
-        const current = b.dataset.sort === sortField;
-        b.textContent = b.textContent.replace(/[↕↑↓]/, current ? (sortDirection===1 ? "↑" : "↓") : "↕");
-      });
-      resetPagination();
-    });
-  });
-
-  // 更多篩選面板
-  const moreFilterBtn = $("#moreFilterBtn");
-  const filterPanel = $("#filterPanel");
-  if (moreFilterBtn) {
-    moreFilterBtn.addEventListener("click", () => {
-      filterPanel.classList.toggle("hidden");
-      moreFilterBtn.textContent = filterPanel.classList.contains("hidden") ? "⚙️ 篩選" : "✖️ 關閉";
-    });
-  }
-
-  // ===== 檢視模式切換 =====
-
-  // 所有記錄按鈕
-  $("#viewAllBtn").addEventListener("click", () => {
-    if (currentView === "all" && !selectedMonth) return;
-    currentView = "all";
-    selectedMonth = "";
-    $("#viewAllBtn").classList.add("active");
-    $("#viewMonthBtn").classList.remove("active");
-    resetPagination();
-  });
-
-
-  // 月份選擇器變更
-  $("#monthPicker").addEventListener("change", (e) => {
-    const val = e.target.value;
-    if (!val) return;
-    selectedMonth = val;
-    currentView = "month";
-    $("#viewAllBtn").classList.remove("active");
-    $("#viewMonthBtn").classList.add("active");
-    resetPagination();
-  });
-
-  // 初始化 monthPicker 預設為當前月
-  (function initMonthPicker() {
-    const now = new Date();
-    const picker = $("#monthPicker");
-    if (picker) {
-      picker.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    }
-  })();
-
-
-  // 詳細面板按鈕
-  $("#duplicateBtn").addEventListener("click", async () => {
-    const currentData = pages[currentPageIndex]?.data || [];
-    const record = currentData.find(r => r.firebaseId === selectedRecordId);
-    if (!record) return;
-    const copy = { 
-      amount: Number(record.amount), 
-      content: record.content, 
-      time: new Date().toISOString(), 
-      location: record.location || "", 
-      category: record.category || "其他", 
-      excludeFromTotal: record.excludeFromTotal || false,
-      createdAt: new Date().toISOString() 
-    };
-    if (currentUser) await firebaseAdd(copy);
-    closeModal("detailModal");
-    resetPagination();
-    showToast("📑 已複製記錄");
-  });
-
-  $("#editBtn").addEventListener("click", () => {
-    const currentData = pages[currentPageIndex]?.data || [];
-    const record = currentData.find(r => r.firebaseId === selectedRecordId);
-    if (record) openEdit(record);
-  });
-
-  $("#deleteBtn").addEventListener("click", async () => {
-    const currentData = pages[currentPageIndex]?.data || [];
-    const record = currentData.find(r => r.firebaseId === selectedRecordId);
-    if (record) await deleteRecord(record);
-  });
-
-  // 匯出、匯入、登入 (桌面按鈕)
-  $("#exportBtn").addEventListener("click", exportData);
-  $("#importBtn").addEventListener("click", importData);
-  $("#loginBtn").addEventListener("click", handleLogin);
-
-  // 手機更多選單
-  const moreMenuBtn = $("#moreMenuBtn");
-  const moreMenu = $("#moreMenu");
-  if (moreMenuBtn) {
-    moreMenuBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      moreMenu.classList.toggle("show");
-    });
-    document.addEventListener("click", () => {
-      moreMenu.classList.remove("show");
-    });
-    // 選單項目
-    $("#mobileExportBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      moreMenu.classList.remove("show");
-      exportData();
-    });
-    $("#mobileImportBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      moreMenu.classList.remove("show");
-      importData();
-    });
-    $("#mobileLoginBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      moreMenu.classList.remove("show");
-      handleLogin();
-    });
-  }
-
-  // 檔案上傳 (匯入)
-  $("#fileInput").addEventListener("change", async e => {
-    const file = e.target.files[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      let imported = [];
-      if (file.name.toLowerCase().endsWith(".json")) {
-        imported = JSON.parse(text);
-        if (!Array.isArray(imported)) throw new Error("JSON 必須是陣列");
-      } else {
-        imported = parseCSV(text);
-      }
-      if (!imported.length) throw new Error("檔案沒有資料");
-      const normalized = imported.map((item) => ({
-        amount: Number(item.amount ?? item["消費金額"] ?? 0),
-        content: item.content ?? item["消費內容"] ?? "",
-        time: normalizeImportedTime(item.time ?? item["消費時間"]),
-        location: item.location ?? item["消費地點"] ?? "",
-        category: item.category ?? item["消費類別"] ?? "其他"
-      }));
-      if (!confirm(`即將匯入 ${normalized.length} 筆資料。\n\n按「確定」後會加入現有資料。`)) return;
-      for (const rec of normalized) {
-        if (currentUser) await firebaseAdd(rec);
-      }
-      resetPagination();
-      showToast("📥 匯入成功");
-
-    } catch(err) {
-      console.error(err);
-      showToast("匯入失敗，請檢查 CSV / JSON 格式");
-    }
-    e.target.value = "";
-  });
-
-  function parseCSV(text) {
-    const lines = text.replace(/^\uFEFF/,"").split(/\r?\n/).filter(l => l.trim());
-    if (lines.length < 2) return [];
-    const headers = splitCSVLine(lines[0]);
-    return lines.slice(1).map(line => {
-      const values = splitCSVLine(line);
-      const obj = {};
-      headers.forEach((h,i) => obj[h] = values[i] ?? "");
-      return obj;
-    });
-  }
-  function splitCSVLine(line) {
-    const result = [];
-    let current = "", quoted = false;
-    for (let i=0; i<line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (quoted && line[i+1] === '"') { current += '"'; i++; }
-        else quoted = !quoted;
-      } else if (ch === "," && !quoted) { result.push(current); current = ""; }
-      else current += ch;
-    }
-    result.push(current);
-    return result;
-  }
-  function normalizeImportedTime(v) {
-    if (!v) return new Date().toISOString();
-    const d = new Date(v);
-    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
-  }
-
-  // 主題、字體
-  $("#themeBtn").addEventListener("click", () => {
-    document.body.classList.toggle("dark");
-    localStorage.setItem("accountingTheme", document.body.classList.contains("dark") ? "dark" : "light");
-    renderChart();
-  });
-  if (localStorage.getItem("accountingTheme") === "dark") document.body.classList.add("dark");
-
-  $("#fontSlider").addEventListener("input", e => {
-    const size = e.target.value;
-    document.documentElement.style.setProperty("--font-size", size + "px");
-    localStorage.setItem("accountingFontSize", size);
-  });
-  const savedFont = localStorage.getItem("accountingFontSize");
-  if (savedFont) { $("#fontSlider").value = savedFont; document.documentElement.style.setProperty("--font-size", savedFont + "px"); }
-
-  // 登入 (Google)
-  $("#googleLoginBtn").addEventListener("click", async () => {
-    try {
-      await signInWithPopup(auth, googleProvider);
-      closeModal("loginModal");
-      showToast("🔓 Google 登入成功");
-    } catch(err) {
-      console.error(err);
-      if (err.code !== "auth/popup-closed-by-user") showToast("登入失敗：" + err.message);
-    }
-  });
-
-  // Auth 狀態
-  onAuthStateChanged(auth, async user => {
-    currentUser = user || null;
-    if (currentUser) {
-      $("#userStatus").textContent = "👤 " + (currentUser.displayName || currentUser.email || "已登入");
-      $("#loginBtn").textContent = "🚪 登出";
-      document.getElementById("mobileLoginBtn").textContent = "🚪 登出";
-
-      // 🔥 先載入本地（快速顯示），再從 Firebase 同步帳本列表
-      loadLocal();
-      renderBookBar();
-      render();
-
-      // 🔥 執行同步（將 Firebase 上的所有帳本名稱拉下來）
-      await syncBooksFromFirebase();
-
-      // ✅ 同步完成後，再次渲染確保畫面更新
-      renderBookBar();
-      render();
-
-      // 注意：syncBooksFromFirebase 內部已呼叫 startFirebaseSync
-      // 所以不需要再額外呼叫
-    } else {
-      // 登出邏輯（保持不變）
-      $("#userStatus").textContent = "🔒 未登入";
-      $("#loginBtn").textContent = "🔑 登入";
-      document.getElementById("mobileLoginBtn").textContent = "🔑 登入";
-      if (unsubscribeRecords) { unsubscribeRecords(); unsubscribeRecords = null; }
-      loadLocal();
-      renderBookBar();
-      render();
-    }
-  });
-
-  // 初始化
-  loadLocal();
-  renderBookBar();
-  render();
-</script>
+<!-- 主程式模組入口 -->
+<script type="module" src="./js/main.js"></script>
 </body>
 </html>
