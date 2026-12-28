@@ -1,8 +1,8 @@
 // =========================================================
-// 圖表 (Chart.js)、地圖選點 (Leaflet) 與 CSV/JSON 匯出入模組 (js/widgets.js)
+// 圖表 (圓餅圖 / 每日折線圖)、地圖選點 (Leaflet) 與匯出入模組 (js/widgets.js)
 // =========================================================
 import { CATEGORY_COLORS } from "./config.js";
-import { $, showToast, formatMoney, formatDate } from "./ui.js";
+import { $, showToast, formatMoney, formatDate, toDateInputValue } from "./ui.js";
 
 let expenseChart = null;
 let mapInstance = null;
@@ -10,25 +10,163 @@ let marker = null;
 let selectedAddress = "";
 
 // =========================================================
-// 1. 消費類別圓餅圖 (Chart.js)
+// 1. 消費圖表 (支援類別圓餅圖 & 每日消費總計折線圖)
 // =========================================================
-export function renderChart(chartTotals = {}) {
+function buildDailySeries(records = []) {
+  const dailyMap = new Map();
+  let minDay = null;
+  let maxDay = null;
+
+  records.forEach(r => {
+    if (r.excludeFromTotal) return;
+    const d = new Date(r.time);
+    if (isNaN(d.getTime())) return;
+    const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const key = toDateInputValue(dayStart);
+    const amt = Number(r.amount) || 0;
+    dailyMap.set(key, (dailyMap.get(key) || 0) + amt);
+    if (!minDay || dayStart < minDay) minDay = dayStart;
+    if (!maxDay || dayStart > maxDay) maxDay = dayStart;
+  });
+
+  if (!dailyMap.size || !minDay || !maxDay) {
+    return { labels: [], values: [] };
+  }
+
+  const diffDays = Math.round((maxDay - minDay) / 86400000);
+  const labels = [];
+  const values = [];
+
+  // 若時間跨度在 60 天以內，自動補齊中間無消費日期為 0，呈現真實每日趨勢線
+  if (diffDays <= 60) {
+    const cursor = new Date(minDay);
+    while (cursor <= maxDay) {
+      const key = toDateInputValue(cursor);
+      labels.push(key.slice(5).replace("-", "/")); // MM/DD
+      values.push(Number((dailyMap.get(key) || 0).toFixed(2)));
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  } else {
+    const sortedKeys = [...dailyMap.keys()].sort();
+    sortedKeys.forEach(key => {
+      labels.push(key.replaceAll("-", "/"));
+      values.push(Number((dailyMap.get(key) || 0).toFixed(2)));
+    });
+  }
+
+  return { labels, values };
+}
+
+export function renderChart({ chartTotals = {}, filteredRecords = [], chartType = "pie" } = {}) {
   const canvas = $("#expenseChart");
   const empty = $("#noChart");
   if (!canvas || !empty) return;
-
-  const labels = Object.keys(chartTotals);
-  const values = Object.values(chartTotals);
 
   if (expenseChart) {
     expenseChart.destroy();
     expenseChart = null;
   }
 
-  if (!labels.length || typeof Chart === "undefined") {
+  if (typeof Chart === "undefined") {
     canvas.style.display = "none";
     empty.style.display = "grid";
-    empty.textContent = typeof Chart === "undefined" ? "圖表元件未載入（請檢查網路）" : "無資料可視化";
+    empty.textContent = "圖表元件未載入（請檢查網路）";
+    return;
+  }
+
+  const bodyStyles = getComputedStyle(document.body);
+  const textColor = bodyStyles.getPropertyValue("--text").trim() || "#40372b";
+  const mutedColor = bodyStyles.getPropertyValue("--muted").trim() || "#8b7d68";
+  const borderColor = bodyStyles.getPropertyValue("--border").trim() || "#eadfbd";
+  const surfaceColor = bodyStyles.getPropertyValue("--surface").trim() || "#fffdf7";
+  const accentColor = bodyStyles.getPropertyValue("--accent").trim() || "#b96b32";
+
+  if (chartType === "line") {
+    const { labels, values } = buildDailySeries(filteredRecords);
+    if (!labels.length) {
+      canvas.style.display = "none";
+      empty.style.display = "grid";
+      empty.textContent = "無資料可視化";
+      return;
+    }
+
+    canvas.style.display = "block";
+    empty.style.display = "none";
+
+    expenseChart = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [{
+          label: "每日消費總計 (NTD)",
+          data: values,
+          borderColor: accentColor,
+          backgroundColor: "rgba(231, 185, 77, 0.22)",
+          fill: true,
+          tension: 0.28,
+          borderWidth: 2.5,
+          pointRadius: labels.length > 35 ? 2 : 3.5,
+          pointHoverRadius: 5,
+          pointBackgroundColor: accentColor
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {
+          mode: "index",
+          intersect: false
+        },
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                return ` 消費總計：NT$ ${formatMoney(ctx.raw)}`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: mutedColor,
+              maxRotation: 45,
+              autoSkip: true,
+              maxTicksLimit: 10
+            },
+            grid: {
+              display: false
+            }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: {
+              color: mutedColor,
+              callback(val) {
+                return "NT$ " + formatMoney(val);
+              }
+            },
+            grid: {
+              color: borderColor
+            }
+          }
+        }
+      }
+    });
+    return;
+  }
+
+  // 預設：消費類別圓餅圖
+  const labels = Object.keys(chartTotals);
+  const values = Object.values(chartTotals);
+
+  if (!labels.length) {
+    canvas.style.display = "none";
+    empty.style.display = "grid";
+    empty.textContent = "無資料可視化";
     return;
   }
 
@@ -45,7 +183,7 @@ export function renderChart(chartTotals = {}) {
         data: values,
         backgroundColor: backgroundColors,
         borderWidth: 2,
-        borderColor: getComputedStyle(document.body).getPropertyValue("--surface")
+        borderColor: surfaceColor
       }]
     },
     options: {
@@ -55,7 +193,7 @@ export function renderChart(chartTotals = {}) {
         legend: {
           position: "right",
           labels: {
-            color: getComputedStyle(document.body).getPropertyValue("--text"),
+            color: textColor,
             boxWidth: 13,
             padding: 12
           }

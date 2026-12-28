@@ -20,6 +20,8 @@ export const CLOUD_TIMEOUT_MS = 12000;
 export const STORAGE_KEY_PREFIX = "accountingRecords";
 export const THEME_STORAGE_KEY = "accountingTheme";
 export const FONT_STORAGE_KEY = "accountingFontSize";
+export const CHART_TYPE_STORAGE_KEY = "accountingChartType";
+export const CHART_COLLAPSED_STORAGE_KEY = "accountingChartCollapsed";
 
 export const CATEGORIES = [
   "餐飲",

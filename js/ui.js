@@ -24,6 +24,10 @@ export const state = {
   sortField: "time",        // "time" | "content" | "amount"
   sortDirection: -1,        // -1: 降序, 1: 升序
 
+  // 圖表顯示狀態
+  chartType: "pie",         // "pie" | "line"
+  chartCollapsed: false,
+
   // 分頁與編輯選取
   currentPageIndex: 0,
   editingId: null,
@@ -237,9 +241,6 @@ export function isCategoryFilterActive() {
   return state.selectedCategories.length > 0 && state.selectedCategories.length < CATEGORIES.length;
 }
 
-/**
- * 供匯出功能與主畫面共用的時段過濾輔助函式
- */
 export function filterRecordsByPeriodOrRange(records, { mode = "all", month = "", dateFrom = "", dateTo = "" } = {}) {
   if (mode === "all") return [...records];
 
@@ -320,7 +321,7 @@ export function getFilteredRecords() {
   const kw = state.currentSearch.trim().toLowerCase();
 
   const filtered = rawList.filter(r => {
-    // 1. 時間篩選（指定月份 > 自訂日期區間 > 快速時間）
+    // 1. 時間篩選
     if (monthStart && monthEnd) {
       const d = new Date(r.time);
       if (isNaN(d.getTime()) || d < monthStart || d >= monthEnd) return false;
@@ -396,12 +397,28 @@ export function computeStats(filteredRecords) {
 }
 
 // =========================================================
-// 同步表格標題篩選圖示與已啟用標籤視覺狀態
+// 同步表格標題篩選圖示、圖表控制列與已啟用標籤視覺狀態（無 Emoji）
 // =========================================================
 export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
   const isMonthActive = state.currentView === "month" && Boolean(state.selectedMonth);
   const isAllTime = state.currentView === "all" && state.currentPeriod === "all";
   const catFiltered = isCategoryFilterActive();
+
+  // 0. 圖表標題、切換按鈕與折疊狀態
+  const chartTitle = $("#chartSectionTitle");
+  if (chartTitle) {
+    chartTitle.textContent = state.chartType === "line" ? "每日消費總計" : "消費類別分析";
+  }
+  $$("[data-chart-type]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.chartType === state.chartType);
+  });
+  $("#chartBody")?.classList.toggle("hidden", state.chartCollapsed);
+  $("#chartTypeSwitch")?.classList.toggle("hidden", state.chartCollapsed);
+  const toggleChartBtn = $("#toggleChartBtn");
+  if (toggleChartBtn) {
+    toggleChartBtn.textContent = state.chartCollapsed ? "展開 ▾" : "收合 ▴";
+    toggleChartBtn.setAttribute("aria-expanded", String(!state.chartCollapsed));
+  }
 
   // 1. 多選類別核取方塊狀態同步
   $$(".category-check-option").forEach(opt => {
@@ -430,7 +447,7 @@ export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
   if (colDateTo) colDateTo.value = state.dateTo;
   const colMonthBtn = $("#colOpenMonthPickerBtn");
   if (colMonthBtn) {
-    colMonthBtn.textContent = isMonthActive ? `📅 已選月份：${state.selectedMonth}` : "📅 選擇單一月份...";
+    colMonthBtn.textContent = isMonthActive ? `已選月份：${state.selectedMonth}` : "選擇單一月份...";
     colMonthBtn.classList.toggle("active", isMonthActive);
   }
 
@@ -444,7 +461,7 @@ export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
     btn.classList.toggle("active", btn.dataset.pricePreset === currentPriceKey);
   });
 
-  // 5. 表格標題列四個篩選圖示高亮與計數
+  // 5. 表格標題列四個篩選按鈕高亮與計數（純文字與 ▾）
   const timeFiltered = !isAllTime;
   const priceFiltered = state.minAmount !== "" || state.maxAmount !== "";
   const contentFiltered = state.currentSearch.trim() !== "";
@@ -468,7 +485,7 @@ export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
     }
   });
 
-  // 7. 已啟用篩選條件標籤列與「清除全部篩選」按鈕
+  // 7. 已啟用篩選條件標籤列與「清除全部篩選」按鈕（無 Emoji）
   const anyFilter = hasAnyActiveFilter();
   $("#resetAllFiltersBtn")?.classList.toggle("hidden", !anyFilter);
 
@@ -483,27 +500,27 @@ export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
   const tags = [];
   if (catFiltered) {
     const catNames = state.selectedCategories.join("、");
-    tags.push({ key: "category", label: `📂 類別：${catNames}` });
+    tags.push({ key: "category", label: `類別：${catNames}` });
   }
   if (contentFiltered) {
-    tags.push({ key: "content", label: `🔍 內容：${state.currentSearch.trim()}` });
+    tags.push({ key: "content", label: `內容：${state.currentSearch.trim()}` });
   }
   if (timeFiltered) {
     let timeText = "";
     if (state.currentView === "month" && state.selectedMonth) {
-      timeText = `📅 月份：${state.selectedMonth}`;
+      timeText = `月份：${state.selectedMonth}`;
     } else if (state.currentView === "range") {
-      timeText = `📆 區間：${state.dateFrom || "起點不限"} ~ ${state.dateTo || "終點不限"}`;
+      timeText = `區間：${state.dateFrom || "起點不限"} ~ ${state.dateTo || "終點不限"}`;
     } else {
       const periodNames = { today: "今日", week: "本週", month: "本月" };
-      timeText = `📅 時間：${periodNames[state.currentPeriod] || state.currentPeriod}`;
+      timeText = `時間：${periodNames[state.currentPeriod] || state.currentPeriod}`;
     }
     tags.push({ key: "time", label: timeText });
   }
   if (priceFiltered) {
     const minTxt = state.minAmount !== "" ? `NT$ ${formatMoney(state.minAmount)}` : "0";
     const maxTxt = state.maxAmount !== "" ? `NT$ ${formatMoney(state.maxAmount)}` : "不限";
-    tags.push({ key: "amount", label: `💰 價格：${minTxt} ~ ${maxTxt}` });
+    tags.push({ key: "amount", label: `價格：${minTxt} ~ ${maxTxt}` });
   }
 
   tagsBar.classList.remove("hidden");
@@ -612,7 +629,7 @@ function renderRecordsList(pageData, { onOpenDetail, onOpenEdit, onDeleteRecord 
 
   if (!pageData.length) {
     const hint = hasAnyActiveFilter()
-      ? "可點擊右上方「↺ 清除全部篩選」或調整欄位標題旁的篩選條件"
+      ? "可點擊右上方「清除全部篩選」或調整欄位標題旁的篩選條件"
       : (!state.currentUser ? "（若您先前已將帳目存在雲端，請點擊右上角「🔑 登入」同步資料）" : "");
     list.innerHTML = `
       <div class="empty">
@@ -724,7 +741,14 @@ export function renderApp({ renderChartFn, onOpenDetail, onOpenEdit, onDeleteRec
     $("#nextPageBtn")?.addEventListener("click", () => onPageChange?.(state.currentPageIndex + 1));
   }
 
-  renderChartFn?.(chartTotals);
+  // 若圖表目前未折疊才繪製，避免隱藏狀態下 Canvas 尺寸為 0
+  if (!state.chartCollapsed) {
+    renderChartFn?.({
+      chartTotals,
+      filteredRecords: filtered,
+      chartType: state.chartType
+    });
+  }
 }
 
 // =========================================================

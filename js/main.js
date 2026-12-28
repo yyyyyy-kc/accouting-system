@@ -1,7 +1,14 @@
 // =========================================================
 // 主程式入口與互動事件控制器 (js/main.js)
 // =========================================================
-import { CATEGORIES, DEFAULT_BOOK_NAME, THEME_STORAGE_KEY, FONT_STORAGE_KEY } from "./config.js";
+import {
+  CATEGORIES,
+  DEFAULT_BOOK_NAME,
+  THEME_STORAGE_KEY,
+  FONT_STORAGE_KEY,
+  CHART_TYPE_STORAGE_KEY,
+  CHART_COLLAPSED_STORAGE_KEY
+} from "./config.js";
 import {
   onAuthChange,
   loginWithGoogle,
@@ -98,7 +105,6 @@ function refreshUI() {
     onPageChange: nextPage => {
       state.currentPageIndex = nextPage;
       refreshUI();
-      window.scrollTo({ top: $(".records-panel")?.offsetTop - 90 || 0, behavior: "smooth" });
     }
   });
 }
@@ -647,7 +653,7 @@ async function updateExportPreview() {
     .filter(r => !r.excludeFromTotal)
     .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
-  previewEl.textContent = `📊 預計匯出：${records.length.toLocaleString("zh-TW")} 筆記錄（總計金額 NT$ ${formatMoney(totalAmt)}）`;
+  previewEl.textContent = `預計匯出：${records.length.toLocaleString("zh-TW")} 筆記錄（總計金額 NT$ ${formatMoney(totalAmt)}）`;
   if (confirmBtn) confirmBtn.disabled = records.length === 0;
 }
 
@@ -788,7 +794,7 @@ async function handleManualSync() {
 }
 
 // =========================================================
-// 初始化主題、字體與所有事件綁定
+// 初始化主題、字體、圖表偏好與所有事件綁定
 // =========================================================
 function initPreferences() {
   if (localStorage.getItem(THEME_STORAGE_KEY) === "dark") {
@@ -801,6 +807,15 @@ function initPreferences() {
     if (slider) slider.value = savedFont;
     document.documentElement.style.setProperty("--font-size", savedFont + "px");
   }
+
+  const savedChartType = localStorage.getItem(CHART_TYPE_STORAGE_KEY);
+  if (savedChartType === "pie" || savedChartType === "line") {
+    state.chartType = savedChartType;
+  }
+
+  if (localStorage.getItem(CHART_COLLAPSED_STORAGE_KEY) === "true") {
+    state.chartCollapsed = true;
+  }
 }
 
 function bindEvents() {
@@ -808,6 +823,25 @@ function bindEvents() {
   $("#addBookBtn")?.addEventListener("click", handleAddBook);
   $("#addBtn")?.addEventListener("click", openAddModal);
   $("#recordForm")?.addEventListener("submit", handleFormSubmit);
+
+  // 圖表類型切換與折疊開關
+  $$("[data-chart-type]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const nextType = btn.dataset.chartType;
+      if (nextType === state.chartType && !state.chartCollapsed) return;
+      state.chartType = nextType;
+      state.chartCollapsed = false;
+      localStorage.setItem(CHART_TYPE_STORAGE_KEY, state.chartType);
+      localStorage.setItem(CHART_COLLAPSED_STORAGE_KEY, "false");
+      refreshUI();
+    });
+  });
+
+  $("#toggleChartBtn")?.addEventListener("click", () => {
+    state.chartCollapsed = !state.chartCollapsed;
+    localStorage.setItem(CHART_COLLAPSED_STORAGE_KEY, String(state.chartCollapsed));
+    refreshUI();
+  });
 
   // 快捷金額累加
   $$("[data-add-money]").forEach(btn => {
@@ -845,7 +879,7 @@ function bindEvents() {
     resetAllFiltersState();
     closeAllColumnPopovers();
     refreshUI();
-    showToast("↺ 已清除所有篩選條件");
+    showToast("已清除所有篩選條件");
   });
 
   // 自訂月份選擇器彈窗事件
@@ -903,7 +937,7 @@ function bindEvents() {
     }
   });
 
-  // 0) 消費類別多選篩選（點擊切換勾選，保持面板開啟方便連續勾選多個類別）
+  // 0) 消費類別多選篩選
   $$(".category-check-option").forEach(opt => {
     opt.addEventListener("click", () => {
       const cat = opt.dataset.category;
@@ -945,7 +979,7 @@ function bindEvents() {
     refreshUI();
   });
 
-  // 2) 消費時間欄位篩選（快速範圍 / 單一月份 / 自訂日期區間）
+  // 2) 消費時間欄位篩選
   $$("#colTimePopover [data-period]").forEach(btn => {
     btn.addEventListener("click", () => {
       state.currentPeriod = btn.dataset.period;

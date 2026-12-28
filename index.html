@@ -73,26 +73,41 @@
     <button id="addBookBtn" class="book-add-btn" type="button" title="新增帳本">＋</button>
   </div>
 
-  <!-- 統計儀表板 -->
-  <section class="dashboard">
-    <article class="stat-card">
-      <div class="stat-label">總消費次數</div>
-      <div id="totalCount" class="stat-number">0</div>
-      <div class="stat-unit">筆</div>
-    </article>
-    <article class="stat-card">
-      <div class="stat-label">總消費金額</div>
-      <div id="totalAmount" class="stat-number">NT$ 0</div>
-      <div class="stat-unit">新台幣 NTD</div>
-    </article>
+  <!-- 精簡並排統計欄（桌面與手機皆並排於同一欄中） -->
+  <section class="dashboard-bar">
+    <div class="stat-inline-item">
+      <span class="stat-label">總消費次數</span>
+      <div class="stat-value-row">
+        <span id="totalCount" class="stat-number">0</span>
+        <span class="stat-unit">筆</span>
+      </div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-inline-item">
+      <span class="stat-label">總消費金額</span>
+      <div class="stat-value-row">
+        <span id="totalAmount" class="stat-number">NT$ 0</span>
+      </div>
+    </div>
   </section>
 
-  <!-- 圓餅圖分析 -->
-  <section class="chart-section">
-    <div class="section-title">📊 消費類別分析</div>
-    <div class="chart-wrap">
-      <canvas id="expenseChart"></canvas>
-      <div id="noChart" class="no-chart">無資料可視化</div>
+  <!-- 可折疊圖表分析（支援圓餅圖 / 每日消費折線圖切換） -->
+  <section class="chart-section" id="chartSection">
+    <div class="chart-header">
+      <div id="chartSectionTitle" class="section-title">消費類別分析</div>
+      <div class="chart-controls">
+        <div id="chartTypeSwitch" class="chart-type-switch">
+          <button class="chart-type-btn active" type="button" data-chart-type="pie">圓餅圖</button>
+          <button class="chart-type-btn" type="button" data-chart-type="line">折線圖</button>
+        </div>
+        <button id="toggleChartBtn" class="chart-collapse-btn" type="button" aria-expanded="true">收合 ▴</button>
+      </div>
+    </div>
+    <div id="chartBody" class="chart-body">
+      <div class="chart-wrap">
+        <canvas id="expenseChart"></canvas>
+        <div id="noChart" class="no-chart">無資料可視化</div>
+      </div>
     </div>
   </section>
 
@@ -103,11 +118,11 @@
   <section class="records-panel">
     <div class="records-top">
       <div class="records-title">
-        📋 歷史消費記錄
-        <span id="pageAmount" style="font-size:0.85rem; font-weight:400; margin-left:12px; color:var(--accent-dark);">本頁金額：NT$ 0</span>
+        歷史消費記錄
+        <span id="pageAmount" style="font-size:0.85rem; font-weight:400; margin-left:10px; color:var(--accent-dark);">本頁金額：NT$ 0</span>
       </div>
       <div class="records-top-right">
-        <button id="resetAllFiltersBtn" class="tool-btn reset-filters-btn hidden" type="button">↺ 清除全部篩選</button>
+        <button id="resetAllFiltersBtn" class="tool-btn reset-filters-btn hidden" type="button">清除全部篩選</button>
         <span id="recordCount" class="record-count"></span>
       </div>
     </div>
@@ -115,7 +130,7 @@
     <!-- 已啟用的篩選條件標籤列（無篩選時自動隱藏） -->
     <div id="activeFiltersBar" class="active-filters-bar hidden"></div>
 
-    <!-- 欄位標題列（整合類別複選、內容、時間、價格的直覺排序與篩選） -->
+    <!-- 欄位標題列（純文字與簡潔符號，不使用 Emoji 作為篩選切換鈕） -->
     <div class="table-header-wrap" id="tableHeaderWrap">
       <div class="table-header" id="tableHeader">
         <!-- 1. 類別 (可複選) -->
@@ -127,7 +142,7 @@
         <!-- 2. 消費內容 -->
         <div class="th-cell">
           <button class="sort-button th-sort-btn" type="button" data-sort="content">消費內容 <span class="sort-indicator">↕</span></button>
-          <button id="thContentBtn" class="th-icon-btn" type="button" data-popover="colContentPopover" title="篩選消費內容或地點">🔍</button>
+          <button id="thContentBtn" class="th-icon-btn" type="button" data-popover="colContentPopover" title="篩選消費內容或地點">▾</button>
         </div>
 
         <!-- 3. 消費時間 -->
@@ -151,7 +166,7 @@
       <!-- 欄位下拉篩選面板 1：類別（支援多類別複選） -->
       <div id="colCategoryPopover" class="col-popover">
         <div class="popover-header-row">
-          <span class="popover-title" style="margin-bottom:0;">📂 選擇類別（可複選）</span>
+          <span class="popover-title" style="margin-bottom:0;">選擇類別（可複選）</span>
           <div class="popover-mini-links">
             <button id="selectAllCategoriesBtn" class="mini-link-btn" type="button">全選</button>
             <button id="clearCategoriesBtn" class="mini-link-btn" type="button">重設</button>
@@ -175,7 +190,7 @@
 
       <!-- 欄位下拉篩選面板 2：消費內容 -->
       <div id="colContentPopover" class="col-popover">
-        <div class="popover-title">🔍 篩選消費內容／地點</div>
+        <div class="popover-title">篩選消費內容／地點</div>
         <input id="colContentInput" class="form-control popover-input" type="search" placeholder="輸入內容或地點關鍵字..." autocomplete="off">
         <div class="popover-actions">
           <button id="clearContentFilterBtn" class="tool-btn popover-btn" type="button">清除</button>
@@ -185,7 +200,7 @@
 
       <!-- 欄位下拉篩選面板 3：消費時間 -->
       <div id="colTimePopover" class="col-popover col-popover-wide">
-        <div class="popover-title">📅 快速時間篩選</div>
+        <div class="popover-title">快速時間篩選</div>
         <div class="popover-chips">
           <button class="filter-chip active" type="button" data-period="all">全部</button>
           <button class="filter-chip" type="button" data-period="today">今日</button>
@@ -194,8 +209,8 @@
         </div>
         <div class="popover-divider"></div>
         <div class="popover-title">指定月份／自訂起訖日</div>
-        <button id="colOpenMonthPickerBtn" class="tool-btn popover-full-btn" type="button">📅 選擇單一月份...</button>
-        <div class="popover-range-row">
+        <button id="colOpenMonthPickerBtn" class="tool-btn popover-full-btn" type="button">選擇單一月份...</button>
+        <div class="popover-range-row date-range-stack-mobile">
           <div class="popover-field">
             <label for="colDateFrom">開始日期</label>
             <input id="colDateFrom" class="form-control popover-input" type="date">
@@ -213,7 +228,7 @@
 
       <!-- 欄位下拉篩選面板 4：消費金額 (價格) -->
       <div id="colAmountPopover" class="col-popover col-popover-wide">
-        <div class="popover-title">💰 篩選價格區間 (NTD)</div>
+        <div class="popover-title">篩選價格區間 (NTD)</div>
         <div class="popover-range-row">
           <div class="popover-field">
             <label for="minAmountInput">最低金額</label>
@@ -247,7 +262,7 @@
 <div id="monthPickerModal" class="modal-backdrop">
   <div class="modal modal-compact">
     <div class="modal-header">
-      <div class="modal-title">📅 選擇檢視月份</div>
+      <div class="modal-title">選擇檢視月份</div>
       <button class="tool-btn icon-btn" data-close="monthPickerModal" type="button">✕</button>
     </div>
     <div class="modal-body">
@@ -260,7 +275,7 @@
     </div>
     <div class="modal-footer">
       <button id="jumpCurrentMonthBtn" class="tool-btn" type="button">本月</button>
-      <button id="confirmMonthPickerBtn" class="tool-btn primary-btn" type="button">✔ 確認查看</button>
+      <button id="confirmMonthPickerBtn" class="tool-btn primary-btn" type="button">確認查看</button>
       <button class="tool-btn" data-close="monthPickerModal" type="button">取消</button>
     </div>
   </div>
@@ -295,10 +310,10 @@
         <div class="form-group full">
           <label class="form-label">選擇匯出時段</label>
           <div class="export-mode-tabs" id="exportModeTabs">
-            <button class="filter-chip active" type="button" data-export-mode="all">📋 全部時間</button>
-            <button class="filter-chip" type="button" data-export-mode="month">📅 指定月份</button>
-            <button class="filter-chip" type="button" data-export-mode="range">📆 自訂日期區間</button>
-            <button class="filter-chip" type="button" data-export-mode="filtered">🔎 目前畫面篩選結果</button>
+            <button class="filter-chip active" type="button" data-export-mode="all">全部時間</button>
+            <button class="filter-chip" type="button" data-export-mode="month">指定月份</button>
+            <button class="filter-chip" type="button" data-export-mode="range">自訂日期區間</button>
+            <button class="filter-chip" type="button" data-export-mode="filtered">目前畫面篩選結果</button>
           </div>
         </div>
 
@@ -338,7 +353,7 @@
             <button class="filter-chip" type="button" data-export-preset="last30">近 30 天</button>
             <button class="filter-chip" type="button" data-export-preset="year">今年</button>
           </div>
-          <div class="popover-range-row">
+          <div class="popover-range-row date-range-stack-mobile">
             <div class="popover-field">
               <label for="exportDateFrom">開始日期</label>
               <input id="exportDateFrom" class="form-control" type="date">
@@ -359,7 +374,7 @@
       </div>
     </div>
     <div class="modal-footer">
-      <button id="confirmExportBtn" class="tool-btn primary-btn" type="button">📤 確認匯出</button>
+      <button id="confirmExportBtn" class="tool-btn primary-btn" type="button">確認匯出</button>
       <button class="tool-btn" data-close="exportModal" type="button">取消</button>
     </div>
   </div>
