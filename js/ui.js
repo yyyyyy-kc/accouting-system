@@ -1,7 +1,7 @@
 // =========================================================
 // 應用程式狀態、本機快取、篩選引擎與畫面渲染模組 (js/ui.js)
 // =========================================================
-import { CATEGORIES, DEFAULT_BOOK_NAME, PAGE_SIZE, STORAGE_KEY_PREFIX } from "./config.js";
+import { CATEGORIES, DEFAULT_BOOK_NAME, PAGE_SIZE, STORAGE_KEY_PREFIX } from "./config.js?v=20261228-5";
 
 // 全域共享狀態
 export const state = {
@@ -414,9 +414,12 @@ export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
   });
   $("#chartBody")?.classList.toggle("hidden", state.chartCollapsed);
   $("#chartTypeSwitch")?.classList.toggle("hidden", state.chartCollapsed);
+  if (state.chartCollapsed || state.chartType !== "line") {
+    $("#chartRangeHint")?.classList.add("hidden");
+  }
   const toggleChartBtn = $("#toggleChartBtn");
   if (toggleChartBtn) {
-    toggleChartBtn.textContent = state.chartCollapsed ? "展開 ▾" : "收合 ▴";
+    toggleChartBtn.textContent = state.chartCollapsed ? "展開" : "收合";
     toggleChartBtn.setAttribute("aria-expanded", String(!state.chartCollapsed));
   }
 
@@ -469,20 +472,18 @@ export function syncFilterIndicatorsUI(onRemoveSingleFilter) {
   const thCatBtn = $("#thCategoryBtn");
   if (thCatBtn) {
     thCatBtn.classList.toggle("has-filter", catFiltered);
-    thCatBtn.textContent = catFiltered ? `${state.selectedCategories.length} ▾` : "▾";
+    thCatBtn.textContent = catFiltered ? String(state.selectedCategories.length) : "";
   }
   $("#thContentBtn")?.classList.toggle("has-filter", contentFiltered);
   $("#thTimeBtn")?.classList.toggle("has-filter", timeFiltered);
   $("#thAmountBtn")?.classList.toggle("has-filter", priceFiltered);
 
-  // 6. 表格標題列排序箭頭高亮
+  // 6. 表格標題列排序箭頭高亮（純 CSS 幾何箭頭 class 控制，無 Unicode Emoji 問題）
   $$(".th-sort-btn").forEach(btn => {
     const isCurrent = btn.dataset.sort === state.sortField;
     btn.classList.toggle("is-sorted", isCurrent);
-    const ind = btn.querySelector(".sort-indicator");
-    if (ind) {
-      ind.textContent = isCurrent ? (state.sortDirection === 1 ? "↑" : "↓") : "↕";
-    }
+    btn.classList.toggle("sort-asc", isCurrent && state.sortDirection === 1);
+    btn.classList.toggle("sort-desc", isCurrent && state.sortDirection === -1);
   });
 
   // 7. 已啟用篩選條件標籤列與「清除全部篩選」按鈕（無 Emoji）
@@ -543,7 +544,6 @@ export function setLoadingUI(loading, message = "⏳ 數據加載中...") {
   state.isLoading = loading;
   const tc = $("#totalCount");
   const ta = $("#totalAmount");
-  const pa = $("#pageAmount");
   const list = $("#recordList");
   const syncBtn = $("#syncBtn");
 
@@ -556,7 +556,6 @@ export function setLoadingUI(loading, message = "⏳ 數據加載中...") {
       ta.textContent = "讀取中";
       ta.classList.add("loading-pulse");
     }
-    if (pa) pa.textContent = "本頁金額：讀取中...";
     if (list) list.innerHTML = `<div class="empty">${escapeHTML(message)}</div>`;
     if (syncBtn) syncBtn.classList.add("spinning");
   } else {
@@ -709,22 +708,15 @@ export function renderApp({ renderChartFn, onOpenDetail, onOpenEdit, onDeleteRec
 
   const startIdx = state.currentPageIndex * PAGE_SIZE;
   const pageData = filtered.slice(startIdx, startIdx + PAGE_SIZE);
-  const pageTotal = pageData
-    .filter(r => !r.excludeFromTotal)
-    .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
   const tc = $("#totalCount");
   const ta = $("#totalAmount");
-  const pa = $("#pageAmount");
-  const rc = $("#recordCount");
 
   tc?.classList.remove("loading-pulse");
   ta?.classList.remove("loading-pulse");
 
   if (tc) tc.textContent = totalRecords.toLocaleString("zh-TW");
   if (ta) ta.textContent = "NT$ " + formatMoney(totalAmount);
-  if (pa) pa.textContent = `本頁金額：NT$ ${formatMoney(pageTotal)}`;
-  if (rc) rc.textContent = pageData.length ? `顯示 ${pageData.length} / 共 ${totalRecords} 筆` : "";
 
   renderRecordsList(pageData, { onOpenDetail, onOpenEdit, onDeleteRecord });
 
@@ -732,9 +724,9 @@ export function renderApp({ renderChartFn, onOpenDetail, onOpenEdit, onDeleteRec
   if (paginationEl) {
     paginationEl.innerHTML = `
       <div class="pagination-bar">
-        <button class="tool-btn" id="prevPageBtn" type="button" ${state.currentPageIndex <= 0 ? "disabled" : ""}>⬅ 上一頁</button>
-        <span>第 ${state.currentPageIndex + 1} / ${totalPages} 頁（共 ${totalRecords} 筆）</span>
-        <button class="tool-btn" id="nextPageBtn" type="button" ${state.currentPageIndex + 1 >= totalPages ? "disabled" : ""}>下一頁 ➔</button>
+        <button class="tool-btn" id="prevPageBtn" type="button" ${state.currentPageIndex <= 0 ? "disabled" : ""}>← 上一頁</button>
+        <span class="pagination-info">第 ${state.currentPageIndex + 1} / ${totalPages} 頁（共 ${totalRecords} 筆）</span>
+        <button class="tool-btn" id="nextPageBtn" type="button" ${state.currentPageIndex + 1 >= totalPages ? "disabled" : ""}>下一頁 →</button>
       </div>
     `;
     $("#prevPageBtn")?.addEventListener("click", () => onPageChange?.(state.currentPageIndex - 1));

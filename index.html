@@ -11,8 +11,8 @@
   <!-- Leaflet CSS & JS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- 主樣式表 -->
-  <link rel="stylesheet" href="./css/style.css">
+  <!-- 主樣式表（附版本參數避免瀏覽器載入舊版快取導致電腦版跑版） -->
+  <link rel="stylesheet" href="./css/style.css?v=20261228-5">
 </head>
 
 <body>
@@ -91,16 +91,19 @@
     </div>
   </section>
 
-  <!-- 可折疊圖表分析（支援圓餅圖 / 每日消費折線圖切換） -->
+  <!-- 可折疊圖表分析（支援圓餅圖 / 15天可拖動每日消費折線圖切換） -->
   <section class="chart-section" id="chartSection">
     <div class="chart-header">
-      <div id="chartSectionTitle" class="section-title">消費類別分析</div>
+      <div class="chart-title-group">
+        <div id="chartSectionTitle" class="section-title">消費類別分析</div>
+        <span id="chartRangeHint" class="chart-range-hint hidden"></span>
+      </div>
       <div class="chart-controls">
         <div id="chartTypeSwitch" class="chart-type-switch">
           <button class="chart-type-btn active" type="button" data-chart-type="pie">圓餅圖</button>
           <button class="chart-type-btn" type="button" data-chart-type="line">折線圖</button>
         </div>
-        <button id="toggleChartBtn" class="chart-collapse-btn" type="button" aria-expanded="true">收合 ▴</button>
+        <button id="toggleChartBtn" class="chart-collapse-btn" type="button" aria-expanded="true">收合</button>
       </div>
     </div>
     <div id="chartBody" class="chart-body">
@@ -117,13 +120,9 @@
   <!-- 歷史消費記錄清單 -->
   <section class="records-panel">
     <div class="records-top">
-      <div class="records-title">
-        歷史消費記錄
-        <span id="pageAmount" style="font-size:0.85rem; font-weight:400; margin-left:10px; color:var(--accent-dark);">本頁金額：NT$ 0</span>
-      </div>
+      <div class="records-title">歷史消費記錄</div>
       <div class="records-top-right">
         <button id="resetAllFiltersBtn" class="tool-btn reset-filters-btn hidden" type="button">清除全部篩選</button>
-        <span id="recordCount" class="record-count"></span>
       </div>
     </div>
 
@@ -136,25 +135,25 @@
         <!-- 1. 類別 (可複選) -->
         <div class="th-cell">
           <span class="th-label">類別</span>
-          <button id="thCategoryBtn" class="th-icon-btn" type="button" data-popover="colCategoryPopover" title="篩選消費類別（可複選）">▾</button>
+          <button id="thCategoryBtn" class="th-icon-btn" type="button" data-popover="colCategoryPopover" title="篩選消費類別（可複選）"></button>
         </div>
 
         <!-- 2. 消費內容 -->
         <div class="th-cell">
-          <button class="sort-button th-sort-btn" type="button" data-sort="content">消費內容 <span class="sort-indicator">↕</span></button>
-          <button id="thContentBtn" class="th-icon-btn" type="button" data-popover="colContentPopover" title="篩選消費內容或地點">▾</button>
+          <button class="sort-button th-sort-btn" type="button" data-sort="content">消費內容<span class="sort-indicator" aria-hidden="true"></span></button>
+          <button id="thContentBtn" class="th-icon-btn" type="button" data-popover="colContentPopover" title="篩選消費內容或地點"></button>
         </div>
 
         <!-- 3. 消費時間 -->
         <div class="th-cell">
-          <button class="sort-button th-sort-btn" type="button" data-sort="time">消費時間 <span class="sort-indicator">↓</span></button>
-          <button id="thTimeBtn" class="th-icon-btn" type="button" data-popover="colTimePopover" title="篩選消費時間">▾</button>
+          <button class="sort-button th-sort-btn is-sorted sort-desc" type="button" data-sort="time">消費時間<span class="sort-indicator" aria-hidden="true"></span></button>
+          <button id="thTimeBtn" class="th-icon-btn" type="button" data-popover="colTimePopover" title="篩選消費時間"></button>
         </div>
 
         <!-- 4. 消費金額 (價格) -->
         <div class="th-cell th-cell-right">
-          <button class="sort-button th-sort-btn" type="button" data-sort="amount">消費金額 <span class="sort-indicator">↕</span></button>
-          <button id="thAmountBtn" class="th-icon-btn" type="button" data-popover="colAmountPopover" title="篩選價格區間">▾</button>
+          <button class="sort-button th-sort-btn" type="button" data-sort="amount">消費金額<span class="sort-indicator" aria-hidden="true"></span></button>
+          <button id="thAmountBtn" class="th-icon-btn" type="button" data-popover="colAmountPopover" title="篩選價格區間"></button>
         </div>
 
         <!-- 5. 操作 -->
@@ -257,7 +256,7 @@
 </main>
 
 <!-- =======================================================
-     月份選擇器彈窗 (解決原生月曆預設直接按確認無法觸發的問題)
+     月份選擇器彈窗
 ======================================================= -->
 <div id="monthPickerModal" class="modal-backdrop">
   <div class="modal modal-compact">
@@ -267,9 +266,9 @@
     </div>
     <div class="modal-body">
       <div class="year-switcher">
-        <button id="prevYearBtn" class="tool-btn icon-btn" type="button" aria-label="上一年">◀</button>
+        <button id="prevYearBtn" class="tool-btn icon-btn" type="button" aria-label="上一年">‹</button>
         <div id="pickerYearDisplay" class="year-display">2026 年</div>
-        <button id="nextYearBtn" class="tool-btn icon-btn" type="button" aria-label="下一年">▶</button>
+        <button id="nextYearBtn" class="tool-btn icon-btn" type="button" aria-label="下一年">›</button>
       </div>
       <div id="monthGrid" class="month-grid"></div>
     </div>
@@ -512,7 +511,7 @@
 <!-- Toast 容器 -->
 <div id="toastContainer" class="toast-container"></div>
 
-<!-- 主程式模組入口 -->
-<script type="module" src="./js/main.js"></script>
+<!-- 主程式模組入口（附版本參數確保與最新 CSS 同步更新） -->
+<script type="module" src="./js/main.js?v=20261228-5"></script>
 </body>
 </html>

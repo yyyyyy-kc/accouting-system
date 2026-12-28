@@ -8,7 +8,7 @@ import {
   FONT_STORAGE_KEY,
   CHART_TYPE_STORAGE_KEY,
   CHART_COLLAPSED_STORAGE_KEY
-} from "./config.js";
+} from "./config.js?v=20261228-5";
 import {
   onAuthChange,
   loginWithGoogle,
@@ -22,7 +22,7 @@ import {
   deleteRecordFromCloud,
   batchAddRecordsToCloud,
   describeFirebaseError
-} from "./firebase.js";
+} from "./firebase.js?v=20261228-5";
 import {
   state,
   $,
@@ -50,14 +50,14 @@ import {
   openEditModal,
   openDetailModal,
   findRecordInCurrentBook
-} from "./ui.js";
+} from "./ui.js?v=20261228-5";
 import {
   renderChart,
   openMapPicker,
   initMapPickerEvents,
   exportRecords,
   parseImportedFile
-} from "./widgets.js";
+} from "./widgets.js?v=20261228-5";
 
 // 自訂月份選擇器暫存狀態
 let pickerYear = new Date().getFullYear();

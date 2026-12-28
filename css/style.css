@@ -305,10 +305,10 @@ main {
 
 .dashboard-bar {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) 1px minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
-  padding: 12px 20px;
+  gap: 16px;
+  padding: 12px 22px;
   margin-bottom: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -317,38 +317,38 @@ main {
 }
 .stat-divider {
   width: 1px;
-  height: 36px;
+  height: 32px;
   background: var(--border);
 }
 .stat-inline-item {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: center;
+  gap: 12px;
   min-width: 0;
   flex-wrap: wrap;
 }
 .stat-label {
   color: var(--muted);
   font-weight: 700;
-  font-size: .84rem;
+  font-size: .85rem;
   white-space: nowrap;
 }
 .stat-value-row {
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
 }
 .stat-number {
-  font-size: 1.42rem;
+  font-size: 1.38rem;
   font-weight: 900;
   color: var(--accent-dark);
   letter-spacing: -.02em;
   white-space: nowrap;
 }
 .stat-unit {
-  font-size: .78rem;
+  font-size: .8rem;
   color: var(--muted);
 }
 
@@ -430,7 +430,7 @@ main {
 }
 
 /* =========================================================
-   可折疊圖表區 (支援圓餅圖 / 折線圖切換)
+   可折疊圖表區 (支援圓餅圖 / 15天可拖動折線圖切換)
 ========================================================= */
 .chart-section {
   background: var(--surface);
@@ -447,10 +447,21 @@ main {
   gap: 10px;
   flex-wrap: wrap;
 }
+.chart-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .section-title {
   font-weight: 900;
   font-size: 0.96rem;
   margin: 0;
+}
+.chart-range-hint {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
 }
 .chart-controls {
   display: inline-flex;
@@ -499,8 +510,17 @@ main {
   margin-top: 12px;
 }
 .chart-wrap {
-  height: 240px;
+  height: 245px;
   position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#expenseChart.is-pannable {
+  cursor: grab;
+  touch-action: pan-y;
+}
+#expenseChart.is-pannable.is-dragging {
+  cursor: grabbing;
 }
 .no-chart {
   height: 100%;
@@ -514,9 +534,19 @@ main {
   display: flex;
   justify-content: center;
   gap: 10px;
-  margin: 14px 0;
+  margin: 12px 0;
   align-items: center;
   flex-wrap: wrap;
+}
+.pagination-bar .tool-btn {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 0.84rem;
+}
+.pagination-info {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
 }
 
 .records-panel {
@@ -584,7 +614,7 @@ main {
 .th-sort-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
   background: transparent;
   border: 0;
   color: inherit;
@@ -602,14 +632,44 @@ main {
 .th-sort-btn.is-sorted {
   color: var(--accent-dark);
 }
+
+/* 純 CSS 幾何上下排序箭頭（徹底避免手機將 Unicode ↕ 渲染為 Emoji） */
 .sort-indicator {
-  font-size: 0.82rem;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2.5px;
+  align-items: center;
+  justify-content: center;
+}
+.sort-indicator::before,
+.sort-indicator::after {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  transition: opacity .15s ease;
+}
+.sort-indicator::before {
+  border-bottom: 4.5px solid currentColor;
+  opacity: 0.32;
+}
+.sort-indicator::after {
+  border-top: 4.5px solid currentColor;
+  opacity: 0.32;
+}
+.th-sort-btn.is-sorted.sort-asc .sort-indicator::before {
+  opacity: 1;
+}
+.th-sort-btn.is-sorted.sort-desc .sort-indicator::after {
+  opacity: 1;
 }
 
 .th-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 3px;
   min-width: 24px;
   height: 22px;
   padding: 0 6px;
@@ -617,11 +677,19 @@ main {
   background: rgba(255, 255, 255, 0.45);
   border: 1px solid var(--border);
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 800;
   line-height: 1;
   transition: all .15s ease;
   white-space: nowrap;
+}
+.th-icon-btn::after {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4.5px solid currentColor;
 }
 body.dark .th-icon-btn {
   background: rgba(0, 0, 0, 0.2);
@@ -1330,6 +1398,7 @@ body.dark .cat-其他 { filter: brightness(.78); }
   .stat-inline-item {
     flex-direction: column;
     align-items: flex-start;
+    justify-content: center;
     gap: 3px;
   }
   .stat-divider {
@@ -1347,12 +1416,15 @@ body.dark .cat-其他 { filter: brightness(.78); }
     border-radius: 14px;
     margin-bottom: 12px;
   }
-  .chart-wrap { height: 205px; }
+  .chart-range-hint {
+    font-size: 0.73rem;
+    width: 100%;
+  }
+  .chart-wrap { height: 210px; }
   .records-panel { border-radius: 14px; }
   .records-top { padding: 12px 13px; border-radius: 14px 14px 0 0; }
   .active-filters-bar { padding: 8px 12px; }
 
-  /* 手機版保留直覺的欄位標題排序與篩選列（橫向滑動） */
   .table-header {
     display: flex;
     align-items: center;
@@ -1371,7 +1443,6 @@ body.dark .cat-其他 { filter: brightness(.78); }
     display: none;
   }
 
-  /* 手機版篩選 Popover 自動撐滿寬度不超出螢幕，且開始／結束日期改為上下排列避免溢出 */
   .col-popover,
   .col-popover.col-popover-wide {
     left: 10px !important;
@@ -1431,7 +1502,6 @@ body.dark .cat-其他 { filter: brightness(.78); }
     display: none;
   }
 
-  /* 手機版表單改為單欄 minmax(0, 1fr)，徹底防止 datetime-local 超出邊界 */
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }

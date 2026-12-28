@@ -1,21 +1,35 @@
 // =========================================================
-// 圖表 (圓餅圖 / 每日折線圖)、地圖選點 (Leaflet) 與匯出入模組 (js/widgets.js)
+// 圖表 (圓餅圖 / 15天可拖動動態座標折線圖)、地圖與匯出入模組 (js/widgets.js)
 // =========================================================
-import { CATEGORY_COLORS } from "./config.js";
-import { $, showToast, formatMoney, formatDate, toDateInputValue } from "./ui.js";
+import { CATEGORY_COLORS } from "./config.js?v=20261228-5";
+import { $, showToast, formatMoney, formatDate, toDateInputValue } from "./ui.js?v=20261228-5";
+
+const LINE_WINDOW_DAYS = 15;
+const WEEKDAYS_ZH = ["日", "一", "二", "三", "四", "五", "六"];
 
 let expenseChart = null;
+let fullDailySeries = [];
+let lineSeriesSignature = "";
+let lineWindowStart = 0;
+let chartDragEventsBound = false;
+
+// 拖動狀態
+let isDraggingChart = false;
+let dragStartX = 0;
+let dragStartWindowIndex = 0;
+
 let mapInstance = null;
 let marker = null;
 let selectedAddress = "";
 
 // =========================================================
-// 1. 消費圖表 (支援類別圓餅圖 & 每日消費總計折線圖)
+// 1. 消費圖表 (類別圓餅圖 & 15天可拖動每日消費折線圖)
 // =========================================================
-function buildDailySeries(records = []) {
+function buildContinuousDailySeries(records = []) {
   const dailyMap = new Map();
   let minDay = null;
   let maxDay = null;
+  let totalSum = 0;
 
   records.forEach(r => {
     if (r.excludeFromTotal) return;
@@ -25,47 +39,206 @@ function buildDailySeries(records = []) {
     const key = toDateInputValue(dayStart);
     const amt = Number(r.amount) || 0;
     dailyMap.set(key, (dailyMap.get(key) || 0) + amt);
+    totalSum += amt;
     if (!minDay || dayStart < minDay) minDay = dayStart;
     if (!maxDay || dayStart > maxDay) maxDay = dayStart;
   });
 
   if (!dailyMap.size || !minDay || !maxDay) {
-    return { labels: [], values: [] };
+    return { series: [], signature: "empty" };
   }
 
-  const diffDays = Math.round((maxDay - minDay) / 86400000);
-  const labels = [];
-  const values = [];
+  // 防止異常年份（例如誤填 1970 年）產生過長空白，最多回溯 10 年（3650 天）
+  const maxSpanMs = 3650 * 86400000;
+  if (maxDay - minDay > maxSpanMs) {
+    minDay = new Date(maxDay.getTime() - maxSpanMs);
+  }
 
-  // 若時間跨度在 60 天以內，自動補齊中間無消費日期為 0，呈現真實每日趨勢線
-  if (diffDays <= 60) {
-    const cursor = new Date(minDay);
-    while (cursor <= maxDay) {
-      const key = toDateInputValue(cursor);
-      labels.push(key.slice(5).replace("-", "/")); // MM/DD
-      values.push(Number((dailyMap.get(key) || 0).toFixed(2)));
-      cursor.setDate(cursor.getDate() + 1);
-    }
-  } else {
-    const sortedKeys = [...dailyMap.keys()].sort();
-    sortedKeys.forEach(key => {
-      labels.push(key.replaceAll("-", "/"));
-      values.push(Number((dailyMap.get(key) || 0).toFixed(2)));
+  // 若總天數不足 15 天，往前補齊至完整 15 天範圍，確保折線圖固定顯示 15 天尺度
+  const currentSpanDays = Math.round((maxDay - minDay) / 86400000) + 1;
+  if (currentSpanDays < LINE_WINDOW_DAYS) {
+    minDay = new Date(maxDay);
+    minDay.setDate(minDay.getDate() - (LINE_WINDOW_DAYS - 1));
+  }
+
+  const series = [];
+  const cursor = new Date(minDay);
+  while (cursor <= maxDay) {
+    const key = toDateInputValue(cursor);
+    const val = Number((dailyMap.get(key) || 0).toFixed(2));
+    const weekday = WEEKDAYS_ZH[cursor.getDay()];
+    series.push({
+      key,
+      shortLabel: key.slice(5).replace("-", "/"),          // MM/DD
+      fullLabel: `${key.replaceAll("-", "/")} (${weekday})`, // YYYY/MM/DD (週)
+      value: val
     });
+    cursor.setDate(cursor.getDate() + 1);
   }
 
-  return { labels, values };
+  const firstKey = series[0]?.key || "";
+  const lastKey = series[series.length - 1]?.key || "";
+  const signature = `${firstKey}_${lastKey}_${series.length}_${totalSum.toFixed(2)}`;
+  return { series, signature };
+}
+
+function computeDynamicYMax(values) {
+  const localMax = Math.max(0, ...values);
+  if (localMax <= 0) return 100;
+  // 留約 15% 頂部呼吸空間並取整潔刻度
+  const padded = localMax * 1.15;
+  if (padded <= 100) return Math.ceil(padded / 10) * 10;
+  if (padded <= 1000) return Math.ceil(padded / 50) * 50;
+  if (padded <= 10000) return Math.ceil(padded / 200) * 200;
+  return Math.ceil(padded / 1000) * 1000;
+}
+
+function updateRangeHintUI(visibleSlice, canPan) {
+  const hintEl = $("#chartRangeHint");
+  if (!hintEl) return;
+  if (!visibleSlice.length) {
+    hintEl.classList.add("hidden");
+    hintEl.textContent = "";
+    return;
+  }
+  const startStr = visibleSlice[0].key.replaceAll("-", "/");
+  const endStr = visibleSlice[visibleSlice.length - 1].key.replaceAll("-", "/");
+  const panTip = canPan ? " · 左右拖動檢視" : "";
+  hintEl.textContent = `${startStr} ~ ${endStr}${panTip}`;
+  hintEl.classList.remove("hidden");
+}
+
+function applyLineWindowToChart() {
+  if (!expenseChart || !fullDailySeries.length) return;
+  const maxStart = Math.max(0, fullDailySeries.length - LINE_WINDOW_DAYS);
+  lineWindowStart = Math.max(0, Math.min(lineWindowStart, maxStart));
+
+  const slice = fullDailySeries.slice(lineWindowStart, lineWindowStart + LINE_WINDOW_DAYS);
+  const labels = slice.map(d => d.shortLabel);
+  const values = slice.map(d => d.value);
+  const yMax = computeDynamicYMax(values);
+
+  expenseChart.data.labels = labels;
+  expenseChart.data.datasets[0].data = values;
+  expenseChart.$visibleSlice = slice;
+  expenseChart.options.scales.y.max = yMax;
+  expenseChart.update("none");
+
+  updateRangeHintUI(slice, fullDailySeries.length > LINE_WINDOW_DAYS);
+}
+
+function bindChartDragEventsOnce(canvas) {
+  if (chartDragEventsBound || !canvas) return;
+  chartDragEventsBound = true;
+
+  const getPixelsPerDay = () => {
+    const area = expenseChart?.chartArea;
+    const width = area ? (area.right - area.left) : canvas.clientWidth;
+    return Math.max(12, (width || 300) / LINE_WINDOW_DAYS);
+  };
+
+  // 滑鼠拖動 (桌面)
+  canvas.addEventListener("mousedown", e => {
+    if (!canvas.classList.contains("is-pannable") || e.button !== 0) return;
+    isDraggingChart = true;
+    dragStartX = e.clientX;
+    dragStartWindowIndex = lineWindowStart;
+    canvas.classList.add("is-dragging");
+  });
+
+  window.addEventListener("mousemove", e => {
+    if (!isDraggingChart) return;
+    const deltaX = e.clientX - dragStartX;
+    const dayShift = Math.round(deltaX / getPixelsPerDay());
+    const maxStart = Math.max(0, fullDailySeries.length - LINE_WINDOW_DAYS);
+    const nextStart = Math.max(0, Math.min(dragStartWindowIndex - dayShift, maxStart));
+    if (nextStart !== lineWindowStart) {
+      lineWindowStart = nextStart;
+      applyLineWindowToChart();
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (!isDraggingChart) return;
+    isDraggingChart = false;
+    canvas.classList.remove("is-dragging");
+  });
+
+  // 觸控拖動 (手機 / 平板)
+  let touchStartY = 0;
+  let isHorizontalSwipe = null;
+
+  canvas.addEventListener("touchstart", e => {
+    if (!canvas.classList.contains("is-pannable") || e.touches.length !== 1) return;
+    isDraggingChart = true;
+    isHorizontalSwipe = null;
+    dragStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    dragStartWindowIndex = lineWindowStart;
+  }, { passive: true });
+
+  canvas.addEventListener("touchmove", e => {
+    if (!isDraggingChart || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - dragStartX;
+    const dy = e.touches[0].clientY - touchStartY;
+
+    if (isHorizontalSwipe === null) {
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      isHorizontalSwipe = Math.abs(dx) > Math.abs(dy);
+    }
+    if (!isHorizontalSwipe) return;
+
+    if (e.cancelable) e.preventDefault();
+    const dayShift = Math.round(dx / getPixelsPerDay());
+    const maxStart = Math.max(0, fullDailySeries.length - LINE_WINDOW_DAYS);
+    const nextStart = Math.max(0, Math.min(dragStartWindowIndex - dayShift, maxStart));
+    if (nextStart !== lineWindowStart) {
+      lineWindowStart = nextStart;
+      applyLineWindowToChart();
+    }
+  }, { passive: false });
+
+  const endTouch = () => {
+    isDraggingChart = false;
+    isHorizontalSwipe = null;
+  };
+  canvas.addEventListener("touchend", endTouch);
+  canvas.addEventListener("touchcancel", endTouch);
+
+  // 筆電觸控板雙指橫向滑動或 Shift + 滾輪支援
+  canvas.addEventListener("wheel", e => {
+    if (!canvas.classList.contains("is-pannable")) return;
+    const horizontalDelta = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      ? e.deltaX
+      : (e.shiftKey ? e.deltaY : 0);
+    if (!horizontalDelta) return;
+
+    e.preventDefault();
+    const step = horizontalDelta > 0 ? 1 : -1;
+    const maxStart = Math.max(0, fullDailySeries.length - LINE_WINDOW_DAYS);
+    const nextStart = Math.max(0, Math.min(lineWindowStart + step, maxStart));
+    if (nextStart !== lineWindowStart) {
+      lineWindowStart = nextStart;
+      applyLineWindowToChart();
+    }
+  }, { passive: false });
 }
 
 export function renderChart({ chartTotals = {}, filteredRecords = [], chartType = "pie" } = {}) {
   const canvas = $("#expenseChart");
   const empty = $("#noChart");
+  const hintEl = $("#chartRangeHint");
   if (!canvas || !empty) return;
+
+  bindChartDragEventsOnce(canvas);
 
   if (expenseChart) {
     expenseChart.destroy();
     expenseChart = null;
   }
+
+  canvas.classList.remove("is-pannable", "is-dragging");
+  hintEl?.classList.add("hidden");
 
   if (typeof Chart === "undefined") {
     canvas.style.display = "none";
@@ -82,13 +255,33 @@ export function renderChart({ chartTotals = {}, filteredRecords = [], chartType 
   const accentColor = bodyStyles.getPropertyValue("--accent").trim() || "#b96b32";
 
   if (chartType === "line") {
-    const { labels, values } = buildDailySeries(filteredRecords);
-    if (!labels.length) {
+    const { series, signature } = buildContinuousDailySeries(filteredRecords);
+    if (!series.length) {
+      fullDailySeries = [];
+      lineSeriesSignature = "empty";
       canvas.style.display = "none";
       empty.style.display = "grid";
       empty.textContent = "無資料可視化";
       return;
     }
+
+    fullDailySeries = series;
+    const maxStart = Math.max(0, series.length - LINE_WINDOW_DAYS);
+    // 資料集改變時預設跳至最近 15 天；僅切換深色模式或換頁時保留使用者拖動到的位置
+    if (signature !== lineSeriesSignature) {
+      lineSeriesSignature = signature;
+      lineWindowStart = maxStart;
+    } else {
+      lineWindowStart = Math.max(0, Math.min(lineWindowStart, maxStart));
+    }
+
+    const canPan = series.length > LINE_WINDOW_DAYS;
+    if (canPan) canvas.classList.add("is-pannable");
+
+    const initialSlice = series.slice(lineWindowStart, lineWindowStart + LINE_WINDOW_DAYS);
+    const labels = initialSlice.map(d => d.shortLabel);
+    const values = initialSlice.map(d => d.value);
+    const yMax = computeDynamicYMax(values);
 
     canvas.style.display = "block";
     empty.style.display = "none";
@@ -103,16 +296,19 @@ export function renderChart({ chartTotals = {}, filteredRecords = [], chartType 
           borderColor: accentColor,
           backgroundColor: "rgba(231, 185, 77, 0.22)",
           fill: true,
-          tension: 0.28,
+          tension: 0.25,
           borderWidth: 2.5,
-          pointRadius: labels.length > 35 ? 2 : 3.5,
-          pointHoverRadius: 5,
+          pointRadius: 3.5,
+          pointHoverRadius: 5.5,
           pointBackgroundColor: accentColor
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: {
+          duration: 180
+        },
         interaction: {
           mode: "index",
           intersect: false
@@ -123,8 +319,13 @@ export function renderChart({ chartTotals = {}, filteredRecords = [], chartType 
           },
           tooltip: {
             callbacks: {
+              title(items) {
+                const idx = items?.[0]?.dataIndex;
+                const item = expenseChart?.$visibleSlice?.[idx];
+                return item ? item.fullLabel : (items?.[0]?.label || "");
+              },
               label(ctx) {
-                return ` 消費總計：NT$ ${formatMoney(ctx.raw)}`;
+                return ` 當日消費：NT$ ${formatMoney(ctx.raw)}`;
               }
             }
           }
@@ -133,9 +334,12 @@ export function renderChart({ chartTotals = {}, filteredRecords = [], chartType 
           x: {
             ticks: {
               color: mutedColor,
+              autoSkip: false,
               maxRotation: 45,
-              autoSkip: true,
-              maxTicksLimit: 10
+              minRotation: 0,
+              font: {
+                size: 11
+              }
             },
             grid: {
               display: false
@@ -143,8 +347,12 @@ export function renderChart({ chartTotals = {}, filteredRecords = [], chartType 
           },
           y: {
             beginAtZero: true,
+            min: 0,
+            max: yMax,
             ticks: {
               color: mutedColor,
+              precision: 0,
+              maxTicksLimit: 6,
               callback(val) {
                 return "NT$ " + formatMoney(val);
               }
@@ -156,6 +364,9 @@ export function renderChart({ chartTotals = {}, filteredRecords = [], chartType 
         }
       }
     });
+
+    expenseChart.$visibleSlice = initialSlice;
+    updateRangeHintUI(initialSlice, canPan);
     return;
   }
 

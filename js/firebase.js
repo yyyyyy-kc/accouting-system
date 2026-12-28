@@ -23,7 +23,7 @@ import {
   limit
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-import { FIREBASE_CONFIG, DEFAULT_BOOK_NAME, CLOUD_TIMEOUT_MS } from "./config.js";
+import { FIREBASE_CONFIG, DEFAULT_BOOK_NAME, CLOUD_TIMEOUT_MS } from "./config.js?v=20261228-5";
 
 const firebaseApp = initializeApp(FIREBASE_CONFIG);
 const auth = getAuth(firebaseApp);
